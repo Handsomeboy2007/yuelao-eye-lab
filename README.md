@@ -60,7 +60,7 @@
 | 真实模式限流 / CORS | ✅ 已实现并测试 | 单实例内存 IP 限流（默认 10 分钟 6 次，可用环境变量调整）；精确来源白名单；**Serverless 多实例之间不共享计数**，公开运营建议再加网关层限流 |
 | GitHub Pages 工作流 | ✅ 已发布并验证 | 线上地址：<https://handsomeboy2007.github.io/yuelao-eye-lab/>（纯静态演示模式）。首页、上传、示例报告 8 维卡、示例行动方案 7 条建议均已用无头浏览器在线走通；manifest 与 service worker 正常注册，390px 手机视口无横向溢出 |
 | Vercel 全栈部署 | ✅ 已部署并构建成功，⚠️ 中国大陆直连超时 | `vercel.json`、自包含的 `api/*.js` 与智谱环境变量已就绪；`*.vercel.app` 在中国大陆被 DNS 污染 / 阻断，真实入口使用 Netlify（见 6.1） |
-| Netlify 正式入口 | ✅ 已上线、公开可访问、实测真实 AI | <https://yuelao-eye-lab.netlify.app/>；静态前端 + `netlify/functions/api.mjs` + 后台 `analyze-worker.mjs` + Netlify Blobs；`/api/health` 返回 `{"ok":true,"mode":"ai","model":"glm-4.6v-flash"}`；真实肖像 API 级分析已完成 |
+| Netlify 正式入口 | ✅ 已上线、公开可访问、实测真实 AI | <https://yuelao-eye-lab.netlify.app/>；静态前端 + `netlify/functions/api.mjs` + 后台 `analyze-worker.mjs` + Netlify Blobs；`/api/health` 返回 `{"ok":true,"mode":"ai","model":"glm-4.6v-flash"}`；已用 Playwright 在浏览器里从上传真实公开肖像一路走到真实报告页（8 张维度卡、总分 71.5、无控制台报错），另一次 API 级实测得到总分 68.5、6 个五官区域、3 条氛围联想；免费模型一次完整分析约 2–4 分钟 |
 | PWA / 添加到主屏幕 | ✅ 已构建验证，⚠️ 未做真机安装 | 生产构建下 service worker（缓存版本 v4）注册成功，预缓存完整静态外壳（含 V2 实验室 chunk 与示例插画）、0 项 API；断网后可打开首页、示例报告、示例行动方案与示例实验室。未在真实 iPhone / Android 设备上走安装界面，界面入口按第 8 节操作 |
 | 自动化测试 | ✅ 全部通过 | 50 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
 
@@ -440,7 +440,7 @@ V2 实验室的额外边界：
 
 ```text
 pnpm typecheck      # TypeScript 0 errors
-pnpm test           # 5 files, 49 tests passed
+pnpm test           # 5 files, 50 tests passed
 pnpm test:e2e       # 8 tests passed（desktop 5 + mobile 3）
 pnpm build          # production build → dist/
 ```
@@ -455,7 +455,9 @@ pnpm build          # production build → dist/
 - 视觉走查：1440×1000、390×844、412×915 视口完成桌面与手机截图检查；V2 实验室的桌面与手机完整截图见 [`docs/screenshots/`](docs/screenshots/)。
 - PWA 生产冒烟：构建后的静态站点注册 service worker（v4）并缓存完整外壳（含 LabPage chunk、示例插画）；Playwright 将网络设为离线后，仍能打开虚构示例报告（8 张维度卡）、示例行动方案（7 张建议卡）与示例实验室；缓存中没有任何 `/api/` 响应。
 
-**未能实测的部分**：真实服务商的多模态调用。当前环境没有 AI API 密钥，因此只验证了模拟的 OpenAI 兼容响应；GitHub Pages 演示版已经发布并在线验证，但 Vercel 真实 AI 后端尚未部署（需要你自己的 `AI_API_KEY`）。真实服务商调用与真实手机上的“添加到主屏幕”安装界面请在上线前自行再验证。
+**真实 AI 实调记录（2026-12-26）**：通过公开的 Netlify 入口，用一张 NASA 公有领域真实肖像（非插画）成功完成智谱 `glm-4.6v-flash` 分析。第一次 API 级任务返回 68.5 分报告（8 维、7 类建议、1 张照片 × 6 个五官区域、3 条氛围联想、2 句轻吐槽）；随后 Playwright 浏览器端到端从上传、勾选授权、提交、异步轮询到报告页全部走通，返回 71.5 分、8 张维度卡，页面无控制台错误。真实免费模型在高峰时段可能 429，已加入最多两次自动重试（带纠正提示）、`glm-4.1v-thinking-flash` 备用模型降级与 `jsonrepair` 语法修复；最终仍可能因为上游限流而让某次尝试失败，这时页面如实显示错误并可重试。
+
+**仍未能实测的部分**：真实手机上的“添加到主屏幕”安装界面（当前仅做了桌面 Chromium 无头与移动视口走查）；不同地区网络环境对 `*.netlify.app` 的访问差异；智谱免费模型在高峰期的成功率与等待时间（官方政策可能变化）。
 
 ---
 
