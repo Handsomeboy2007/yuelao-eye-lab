@@ -8,6 +8,7 @@ const UploadPage = lazy(() => import('@/pages/UploadPage'));
 const AnalyzingPage = lazy(() => import('@/pages/AnalyzingPage'));
 const ReportPage = lazy(() => import('@/pages/ReportPage'));
 const AdvicePage = lazy(() => import('@/pages/AdvicePage'));
+const LabPage = lazy(() => import('@/pages/LabPage'));
 const MethodologyPage = lazy(() => import('@/pages/MethodologyPage'));
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="upload" element={<UploadPage />} />
             <Route path="report/:id" element={<ReportPage />} />
             <Route path="report/:id/advice" element={<AdvicePage />} />
+            <Route path="report/:id/lab" element={<LabPage />} />
             <Route path="methodology" element={<MethodologyPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFoundPage />} />

@@ -83,7 +83,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
   it('sends image parts and auth headers to the configured provider, validates output and builds the full report', async () => {
     const request = makeRequest(2);
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      modelReply(okAiPayload()),
+      modelReply(okAiPayload(2)),
     );
     const result = await runAnalysis(request, {
       env: AI_ENV,
@@ -107,6 +107,22 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(report.advice).toHaveLength(7);
     expect(report.advice[0].categoryLabel).toBe('发型');
     expect(report.advice[6].categoryLabel).toBe('其他');
+    expect(report.photoAnalyses).toHaveLength(2);
+    expect(report.photoAnalyses.map((photo) => photo.photoIndex)).toEqual([0, 1]);
+    expect(report.photoAnalyses[0].features.map((feature) => feature.key)).toEqual([
+      'eyes',
+      'brows',
+      'nose',
+      'mouth',
+      'jaw',
+      'skin',
+    ]);
+    expect(report.photoAnalyses[0].features.every((feature) => feature.score >= 0 && feature.score <= 10)).toBe(true);
+    expect(report.photoAnalyses[1].label).toBe('侧面照');
+    expect(report.vibeMatches).toHaveLength(3);
+    expect(report.vibeMatches.some((item) => item.kind === 'celebrity')).toBe(true);
+    expect(report.vibeMatches.some((item) => item.kind === 'anime')).toBe(true);
+    expect(report.humor.lines.length).toBeGreaterThanOrEqual(2);
     expect(report.positioning.classRankBand).toEqual({ min: 12, max: 17, total: 40 });
     expect(report.positioning.disclaimer).toContain('不是真实统计排名');
     expect(report.meta.disclaimer).toContain('独立审美评价体系');
@@ -130,11 +146,14 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.stream).toBe(false);
     expect(body.temperature).toBe(0.25);
-    expect(body.max_tokens).toBe(7000);
+    expect(body.max_tokens).toBe(9000);
 
     expect(body.messages[0].role).toBe('system');
     expect(String(body.messages[0].content)).toContain('不是月老鳌烨官方算法');
     expect(String(body.messages[0].content)).toContain('不建议不必要的整容手术');
+    expect(String(body.messages[0].content)).toContain('photoAnalyses');
+    expect(String(body.messages[0].content)).toContain('不是人脸识别');
+    expect(String(body.messages[0].content)).toContain('禁止身体羞辱');
     expect(body.messages[1].role).toBe('user');
     const parts = body.messages[1].content as Array<{ type: string; text?: string; image_url?: { url: string } }>;
     expect(parts.filter((part) => part.type === 'image_url')).toHaveLength(2);
@@ -143,6 +162,8 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(parts[0].text).toContain('正面照');
     expect(parts[0].text).toContain('侧面照');
     expect(parts[0].text).toContain('未填写（不要猜测）');
+    expect(parts[0].text).toContain('photoAnalyses');
+    expect(parts[0].text).toContain('photoIndex 从 0 开始');
 
     // Photo bytes and the API key must never leak into the report payload.
     const serialized = JSON.stringify(report);
@@ -214,6 +235,42 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(retryBody.messages[2].role).toBe('assistant');
     expect(String(retryBody.messages[3].content)).toContain('未通过结构校验');
     expect(String(retryBody.messages[3].content)).toContain('合法 JSON');
+  });
+
+  it('retries once when per-photo analyses do not cover every uploaded photo', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(modelReply(okAiPayload(1)))
+      .mockResolvedValueOnce(modelReply(okAiPayload(2)));
+    const result = await runAnalysis(makeRequest(2), {
+      env: AI_ENV,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.status).toBe(200);
+    expect(result.body.ok).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const retryBody = JSON.parse(String(fetchImpl.mock.calls[1][1]?.body)) as {
+      messages: Array<{ role: string; content: unknown }>;
+    };
+    expect(retryBody.messages).toHaveLength(4);
+    expect(String(retryBody.messages[3].content)).toContain('photoAnalyses 必须为 2 张照片各返回一条');
+    if (!result.body.ok) throw new Error('expected success');
+    expect(result.body.report.photoAnalyses).toHaveLength(2);
+  });
+
+  it('rejects per-photo coverage gaps after the single retry without falling back to demo data', async () => {
+    const fetchImpl = vi.fn(async () => modelReply(okAiPayload(1)));
+    const result = await runAnalysis(makeRequest(2), {
+      env: AI_ENV,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.status).toBe(502);
+    expect(result.body.ok).toBe(false);
+    if (result.body.ok) throw new Error('expected failure');
+    expect(result.body.error.code).toBe('AI_OUTPUT_INVALID');
+    expect(result.body.error.message).toContain('每张照片');
+    expect(result.body.error.retryable).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it('returns an explicit retryable error after two invalid outputs instead of falling back to demo data', async () => {

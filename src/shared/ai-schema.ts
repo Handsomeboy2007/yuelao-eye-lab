@@ -1,5 +1,13 @@
 import { z } from 'zod';
 import { DIMENSION_BY_KEY } from './dimensions';
+import {
+  FACE_FEATURE_KEYS,
+  FACE_VISIBILITIES,
+  VIBE_KINDS,
+  VIBE_MATCH_MAX,
+  VIBE_MATCH_MIN,
+} from './face-features';
+import { MAX_PHOTOS } from './limits';
 import { ADVICE_CATEGORIES, COSTS, DIMENSION_KEYS, PRIORITIES } from './types';
 
 const reasonText = z.string().trim().min(20).max(500);
@@ -76,6 +84,95 @@ const priorityRawSchema = z.object({
 
 const paletteList = z.array(z.string().trim().min(1).max(24)).min(3).max(8);
 
+const faceBoxRawSchema = z.object({
+  x: z.number().finite().min(0).max(1),
+  y: z.number().finite().min(0).max(1),
+  width: z.number().finite().min(0.02).max(0.95),
+  height: z.number().finite().min(0.02).max(0.95),
+});
+
+const faceFeatureRawSchema = z.object({
+  key: z.enum(FACE_FEATURE_KEYS),
+  score: z.number().finite().min(0).max(10),
+  visibility: z.enum(FACE_VISIBILITIES),
+  note: z.string().trim().min(10).max(240),
+  box: faceBoxRawSchema,
+});
+
+const faceFeaturesRawSchema = z
+  .array(faceFeatureRawSchema)
+  .length(6)
+  .superRefine((items, ctx) => {
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      if (seen.has(item.key)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, 'key'], message: `五官区域 ${item.key} 重复出现` });
+      }
+      seen.add(item.key);
+    });
+    if (FACE_FEATURE_KEYS.some((key) => !seen.has(key))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: '必须且只能包含全部六个可见区域' });
+    }
+  });
+
+const photoAnalysisRawSchema = z.object({
+  photoIndex: z.number().int().min(0).max(MAX_PHOTOS - 1),
+  summary: z.string().trim().min(10).max(200),
+  features: faceFeaturesRawSchema,
+});
+
+const photoAnalysesRawSchema = z
+  .array(photoAnalysisRawSchema)
+  .min(1)
+  .max(MAX_PHOTOS)
+  .superRefine((items, ctx) => {
+    const seen = new Set<number>();
+    items.forEach((item, index) => {
+      if (seen.has(item.photoIndex)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [index, 'photoIndex'],
+          message: `照片序号 ${item.photoIndex} 重复出现`,
+        });
+      }
+      seen.add(item.photoIndex);
+    });
+  });
+
+const vibeMatchRawSchema = z.object({
+  name: z.string().trim().min(2).max(40),
+  kind: z.enum(VIBE_KINDS),
+  match: z.number().int().min(VIBE_MATCH_MIN).max(VIBE_MATCH_MAX),
+  reason: z.string().trim().min(15).max(200),
+});
+
+const vibeMatchesRawSchema = z
+  .array(vibeMatchRawSchema)
+  .length(3)
+  .superRefine((items, ctx) => {
+    const seen = new Set<string>();
+    const kinds = new Set<string>();
+    items.forEach((item, index) => {
+      const normalized = item.name.toLocaleLowerCase();
+      if (seen.has(normalized)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [index, 'name'], message: '氛围联想名称不能重复' });
+      }
+      seen.add(normalized);
+      kinds.add(item.kind);
+    });
+    if (!kinds.has('celebrity') || !kinds.has('anime')) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: '氛围联想必须同时包含至少一位明星和至少一个动漫角色',
+      });
+    }
+  });
+
+const humorRawSchema = z.object({
+  headline: z.string().trim().min(12).max(80),
+  lines: z.array(z.string().trim().min(15).max(200)).min(2).max(4),
+});
+
 export const aiAnalysisRawSchema = z.object({
   overallSummary: z.string().trim().min(30).max(500),
   nativeEvaluation: z.string().trim().min(30).max(600),
@@ -113,6 +210,9 @@ export const aiAnalysisRawSchema = z.object({
     nextStep: z.string().trim().min(15).max(400),
   }),
   limitations: z.array(z.string().trim().min(12).max(240)).min(2).max(4),
+  photoAnalyses: photoAnalysesRawSchema,
+  vibeMatches: vibeMatchesRawSchema,
+  humor: humorRawSchema,
 });
 
 export const AI_REFUSAL_CODES = ['MINOR', 'NOT_PORTRAIT', 'MULTIPLE_PEOPLE', 'LOW_VISIBILITY'] as const;
@@ -132,3 +232,18 @@ export const aiRawResponseSchema = z.discriminatedUnion('status', [
 
 export type AiAnalysisRaw = z.infer<typeof aiAnalysisRawSchema>;
 export type AiRawResponse = z.infer<typeof aiRawResponseSchema>;
+
+/**
+ * 数量校验需要在拿到请求图片数量后进行，因此不放在静态 schema 里。
+ * 返回 null 表示通过；否则返回给模型修正用的中文原因。
+ */
+export function describePhotoAnalysisCoverage(raw: AiAnalysisRaw, imageCount: number): string | null {
+  if (raw.photoAnalyses.length !== imageCount) {
+    return `photoAnalyses 必须为 ${imageCount} 张照片各返回一条，当前为 ${raw.photoAnalyses.length} 条`;
+  }
+  const indices = new Set(raw.photoAnalyses.map((item) => item.photoIndex));
+  for (let index = 0; index < imageCount; index += 1) {
+    if (!indices.has(index)) return `photoAnalyses 缺少第 ${index + 1} 张照片（photoIndex=${index}）`;
+  }
+  return null;
+}

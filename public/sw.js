@@ -2,7 +2,7 @@
  * Only static assets are cached. All /api/ requests and non-GET requests bypass the cache.
  * Bump CACHE_NAME when changing caching behaviour.
  */
-const CACHE_NAME = 'yuelao-eye-shell-v3';
+const CACHE_NAME = 'yuelao-eye-shell-v4';
 
 function scoped(path) {
   return new URL(path, self.registration.scope).toString();

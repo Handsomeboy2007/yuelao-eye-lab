@@ -32,7 +32,7 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
     apiKey,
     baseUrl,
     model: env.AI_MODEL?.trim() || 'gpt-4.1-mini',
-    maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 7000, 1000, 16000),
+    maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 9000, 1000, 16000),
     temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
     jsonMode: env.AI_JSON_MODE !== 'false',
     timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 55_000, 5000, 58_000),

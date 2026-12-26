@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1125" width="900" height="1125" role="img" aria-labelledby="sample-title sample-desc">
+  <title id="sample-title">颜值实验室示例人物插画</title>
+  <desc id="sample-desc">非真实用户的扁平插画，用于演示可点击的五官局部放大功能。</desc>
+  <defs>
+    <linearGradient id="lab-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF6E8"/>
+      <stop offset="0.52" stop-color="#FFE3CF"/>
+      <stop offset="1" stop-color="#DDEEFF"/>
+    </linearGradient>
+    <linearGradient id="lab-skin" x1="0.25" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#F9D7BE"/>
+      <stop offset="0.62" stop-color="#F1C29F"/>
+      <stop offset="1" stop-color="#E7AF8C"/>
+    </linearGradient>
+    <linearGradient id="lab-neck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E4AD8C"/>
+      <stop offset="1" stop-color="#D99C7A"/>
+    </linearGradient>
+    <linearGradient id="lab-hair" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#3B2A24"/>
+      <stop offset="0.58" stop-color="#2C201C"/>
+      <stop offset="1" stop-color="#201715"/>
+    </linearGradient>
+    <linearGradient id="lab-shirt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#557F84"/>
+      <stop offset="1" stop-color="#335B68"/>
+    </linearGradient>
+    <radialGradient id="lab-blush">
+      <stop offset="0" stop-color="#F19B86" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F19B86" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lab-sun">
+      <stop offset="0" stop-color="#FFD1A7" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFD1A7" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="lab-soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+
+  <!-- warm editorial backdrop -->
+  <rect width="900" height="1125" fill="url(#lab-bg)"/>
+  <circle cx="740" cy="170" r="290" fill="url(#lab-sun)"/>
+  <circle cx="92" cy="967" r="310" fill="#B9EADD" opacity="0.6"/>
+  <circle cx="823" cy="797" r="175" fill="#FFF3D5" opacity="0.78"/>
+  <circle cx="146" cy="164" r="78" fill="none" stroke="#F0B89C" stroke-width="2" opacity="0.7"/>
+  <circle cx="778" cy="271" r="42" fill="none" stroke="#7CC8C0" stroke-width="2" opacity="0.6"/>
+  <g fill="#F0AE86" opacity="0.82">
+    <path d="M118 366 l7 20 20 7 -20 7 -7 20 -7 -20 -20 -7 20 -7z"/>
+    <path d="M786 476 l5 14 14 5 -14 5 -5 14 -5 -14 -14 -5 14 -5z"/>
+    <circle cx="694" cy="342" r="5"/>
+    <circle cx="121" cy="299" r="4"/>
+  </g>
+  <g fill="#69B9B1" opacity="0.75">
+    <path d="M188 834 l5 15 15 5 -15 5 -5 15 -5 -15 -15 -5 15 -5z"/>
+    <circle cx="827" cy="690" r="5"/>
+    <circle cx="95" cy="584" r="4"/>
+  </g>
+
+  <!-- shoulders / knit top -->
+  <path d="M 148 1125 C 176 983 254 913 371 867 L 529 867 C 646 913 724 983 752 1125 Z" fill="url(#lab-shirt)"/>
+  <path d="M 369 867 C 392 928 449 955 450 955 C 451 955 508 928 531 867 L 531 845 L 369 845 Z" fill="#F7EAD8"/>
+  <path d="M 227 989 C 299 946 378 916 448 914" fill="none" stroke="#7CA3A5" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 674 989 C 602 946 523 916 453 914" fill="none" stroke="#274A55" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- neck -->
+  <path d="M 389 707 C 402 783 392 841 367 873 C 410 914 492 914 535 873 C 508 841 498 783 511 707 Z" fill="url(#lab-neck)"/>
+  <path d="M 393 748 C 431 790 469 790 507 748 L 507 801 C 465 832 435 832 393 801 Z" fill="#BF7F67" opacity="0.25"/>
+
+  <!-- ears -->
+  <ellipse cx="244" cy="523" rx="42" ry="70" fill="#E9B18F"/>
+  <ellipse cx="656" cy="523" rx="42" ry="70" fill="#E9B18F"/>
+  <path d="M 236 500 C 219 516 221 552 240 570" fill="none" stroke="#CA8A6D" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+  <path d="M 665 500 C 681 516 679 552 660 570" fill="none" stroke="#CA8A6D" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- hair behind the face -->
+  <path d="M 243 465 C 218 298 317 166 450 162 C 587 158 680 282 657 465 C 641 512 650 560 628 610 C 621 559 632 506 637 455 Z" fill="url(#lab-hair)"/>
+
+  <!-- face -->
+  <path d="M 257 470 C 252 335 334 234 450 234 C 566 234 648 335 643 470 C 640 590 595 685 520 752 C 493 775 470 790 450 790 C 430 790 407 775 380 752 C 305 685 260 590 257 470 Z" fill="url(#lab-skin)"/>
+  <path d="M 278 570 C 291 671 361 762 450 785 C 539 762 609 671 622 570" fill="none" stroke="#E7B697" stroke-width="4" opacity="0.65"/>
+  <ellipse cx="326" cy="580" rx="62" ry="40" fill="url(#lab-blush)"/>
+  <ellipse cx="575" cy="580" rx="62" ry="40" fill="url(#lab-blush)"/>
+  <g fill="#C58C75" opacity="0.45">
+    <circle cx="306" cy="598" r="2.5"/>
+    <circle cx="319" cy="606" r="1.8"/>
+    <circle cx="333" cy="598" r="2.1"/>
+    <circle cx="586" cy="601" r="2.2"/>
+    <circle cx="574" cy="608" r="1.7"/>
+    <circle cx="561" cy="602" r="2"/>
+  </g>
+
+  <!-- brows -->
+  <path d="M 312 423 C 343 402 382 399 414 413" fill="none" stroke="#35241F" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 486 413 C 518 399 557 402 588 423" fill="none" stroke="#35241F" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- eyes -->
+  <path d="M 310 473 C 342 447 383 445 417 471 C 384 494 340 496 310 473 Z" fill="#FFFCF6"/>
+  <path d="M 483 471 C 517 445 558 447 590 473 C 560 496 516 494 483 471 Z" fill="#FFFCF6"/>
+  <circle cx="365" cy="471" r="18" fill="#6B4A32"/>
+  <circle cx="535" cy="471" r="18" fill="#6B4A32"/>
+  <circle cx="365" cy="471" r="8.5" fill="#211815"/>
+  <circle cx="535" cy="471" r="8.5" fill="#211815"/>
+  <circle cx="371" cy="464" r="5" fill="#FFFDF7"/>
+  <circle cx="541" cy="464" r="5" fill="#FFFDF7"/>
+  <circle cx="356" cy="479" r="2.4" fill="#FFFDF7" opacity="0.7"/>
+  <circle cx="526" cy="479" r="2.4" fill="#FFFDF7" opacity="0.7"/>
+  <path d="M 308 474 C 340 443 384 442 419 471" fill="none" stroke="#2C1D19" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 481 471 C 516 442 560 443 592 474" fill="none" stroke="#2C1D19" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 313 477 C 346 493 384 493 415 475" fill="none" stroke="#C68B70" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
+  <path d="M 485 475 C 516 493 554 493 587 477" fill="none" stroke="#C68B70" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
+  <path d="M 308 470 C 303 465 299 462 294 459" fill="none" stroke="#2C1D19" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 592 470 C 597 465 601 462 606 459" fill="none" stroke="#2C1D19" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- nose -->
+  <path d="M 446 476 C 441 506 435 536 430 560" fill="none" stroke="#D29A7B" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+  <path d="M 426 581 C 410 600 418 621 442 621 C 448 626 453 626 459 621 C 486 622 493 602 477 581" fill="none" stroke="#BF8467" stroke-width="5.5" stroke-linecap="round"/>
+  <ellipse cx="432" cy="620" rx="9" ry="4.5" fill="#9A5E49" opacity="0.62"/>
+  <ellipse cx="469" cy="620" rx="9" ry="4.5" fill="#9A5E49" opacity="0.62"/>
+  <path d="M 439 592 C 446 588 455 588 462 592" fill="none" stroke="#FBE2D0" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- mouth -->
+  <path d="M 386 681 C 414 662 439 661 451 675 C 463 661 491 662 514 681 C 482 692 417 692 386 681 Z" fill="#CF7672"/>
+  <path d="M 392 684 C 417 735 484 735 508 684 C 476 702 425 702 392 684 Z" fill="#E39088"/>
+  <path d="M 388 681 C 429 696 474 696 512 681" fill="none" stroke="#99504D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 385 678 C 381 674 378 669 377 664" fill="none" stroke="#99504D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 515 678 C 519 674 522 669 523 664" fill="none" stroke="#99504D" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 427 713 C 439 720 461 720 474 713" fill="none" stroke="#FDE4D8" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- hair on top and sideburns -->
+  <path d="M 245 449 C 228 297 320 168 450 164 C 590 160 677 285 658 449 C 641 377 614 333 573 301 C 527 345 458 350 389 313 C 347 346 291 385 245 449 Z" fill="url(#lab-hair)"/>
+  <path d="M 243 433 C 233 474 231 522 241 566 C 249 533 248 498 267 431 Z" fill="#2C201C"/>
+  <path d="M 658 433 C 668 474 670 522 660 566 C 652 533 653 498 634 431 Z" fill="#201715"/>
+  <path d="M 310 254 C 379 209 500 204 588 259" fill="none" stroke="#6A5044" stroke-width="9" stroke-linecap="round" opacity="0.40"/>
+  <path d="M 326 286 C 393 253 475 245 545 264" fill="none" stroke="#6A5044" stroke-width="6" stroke-linecap="round" opacity="0.27"/>
+  <path d="M 566 316 C 604 345 628 384 641 422" fill="none" stroke="#6A5044" stroke-width="6" stroke-linecap="round" opacity="0.25"/>
+  <path d="M 588 307 C 616 342 630 383 637 418" fill="none" stroke="#9A7A66" stroke-width="3" stroke-linecap="round" opacity="0.25"/>
+
+  <!-- gentle highlight on forehead / nose bridge -->
+  <ellipse cx="450" cy="375" rx="90" ry="32" fill="#FFE8D1" opacity="0.25" filter="url(#lab-soft)"/>
+</svg>

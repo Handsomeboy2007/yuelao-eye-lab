@@ -193,6 +193,92 @@
   background-size: 72px 72px;
 }
 
+/* ---------- V2 face lab: bright switchable backdrops ---------- */
+.lab-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: #fff8ec;
+  transition: background-color 0.45s ease;
+}
+
+.lab-theme-dawn {
+  background:
+    radial-gradient(900px 560px at 90% 0%, rgba(255, 203, 152, 0.52), transparent 62%),
+    radial-gradient(760px 540px at 0% 33%, rgba(205, 239, 228, 0.55), transparent 64%),
+    linear-gradient(155deg, #fff9ef 0%, #ffeede 46%, #eef3ff 100%);
+}
+
+.lab-theme-mint {
+  background:
+    radial-gradient(880px 550px at 92% 0%, rgba(159, 234, 215, 0.55), transparent 62%),
+    radial-gradient(760px 560px at -5% 36%, rgba(186, 222, 255, 0.5), transparent 64%),
+    linear-gradient(155deg, #f4fff9 0%, #e4fbf1 46%, #edf5ff 100%);
+}
+
+.lab-theme-peach {
+  background:
+    radial-gradient(880px 550px at 90% 0%, rgba(255, 180, 190, 0.49), transparent 62%),
+    radial-gradient(760px 560px at -5% 34%, rgba(255, 218, 168, 0.5), transparent 64%),
+    linear-gradient(155deg, #fff8f2 0%, #ffe9e4 46%, #fff4df 100%);
+}
+
+.lab-theme-sky {
+  background:
+    radial-gradient(900px 560px at 93% 0%, rgba(150, 207, 252, 0.52), transparent 62%),
+    radial-gradient(760px 560px at -5% 35%, rgba(206, 238, 225, 0.5), transparent 64%),
+    linear-gradient(155deg, #f8fcff 0%, #e7f3ff 47%, #effaff 100%);
+}
+
+.lab-orb {
+  position: absolute;
+  z-index: 0;
+  border-radius: 9999px;
+  opacity: 0.5;
+  filter: blur(64px);
+  pointer-events: none;
+}
+
+.lab-orb-a {
+  top: -180px;
+  right: -110px;
+  width: 430px;
+  height: 430px;
+  background: #ffd2a3;
+}
+
+.lab-orb-b {
+  top: 250px;
+  left: -160px;
+  width: 390px;
+  height: 390px;
+  background: #bfe9dc;
+  opacity: 0.42;
+}
+
+.lab-theme-mint .lab-orb-a {
+  background: #a7ead8;
+}
+
+.lab-theme-mint .lab-orb-b {
+  background: #bcdcff;
+}
+
+.lab-theme-peach .lab-orb-a {
+  background: #ffb9c2;
+}
+
+.lab-theme-peach .lab-orb-b {
+  background: #ffdaa3;
+}
+
+.lab-theme-sky .lab-orb-a {
+  background: #a9d9ff;
+}
+
+.lab-theme-sky .lab-orb-b {
+  background: #c7eedf;
+}
+
 /* ---------- reveal ---------- */
 .reveal {
   opacity: 0;

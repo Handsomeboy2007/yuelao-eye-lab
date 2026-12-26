@@ -1,4 +1,4 @@
-import { aiRawResponseSchema } from '../src/shared/ai-schema';
+import { aiRawResponseSchema, describePhotoAnalysisCoverage } from '../src/shared/ai-schema';
 import { createDemoReport } from '../src/shared/demo-report';
 import { DEFAULT_REFUSAL_MESSAGE, REFUSAL_MESSAGES } from '../src/shared/report-copy';
 import type { AnalyzeApiResponse, AnalysisReport } from '../src/shared/types';
@@ -135,6 +135,25 @@ export async function runAnalysis(
         `AI_REFUSED_${output.code}`,
         REFUSAL_MESSAGES[output.code] ?? output.message ?? DEFAULT_REFUSAL_MESSAGE,
         false,
+      );
+    }
+
+    const coverageIssue = describePhotoAnalysisCoverage(output.analysis, request.images.length);
+    if (coverageIssue) {
+      lastReason = coverageIssue;
+      if (attempt === 0) {
+        messages = [
+          ...messages,
+          { role: 'assistant', content: modelText.slice(0, 14_000) },
+          { role: 'user', content: correctionFor(lastReason) },
+        ];
+        continue;
+      }
+      return errorResult(
+        502,
+        'AI_OUTPUT_INVALID',
+        'AI 没有为每张照片都返回完整区域评分，已重试一次仍未成功。请稍后再试。',
+        true,
       );
     }
 

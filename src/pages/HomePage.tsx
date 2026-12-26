@@ -556,6 +556,13 @@ export default function HomePage() {
                     查看示例提升方案
                     <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
                   </Link>
+                  <Link
+                    to="/report/demo/lab"
+                    className="link-underline inline-flex items-center gap-2 text-[12px] font-medium text-[#B05031]"
+                  >
+                    先逛示例颜值实验室（V2）
+                    <ArrowUpRight size={14} strokeWidth={1.6} aria-hidden="true" />
+                  </Link>
                 </div>
               </div>
             </Reveal>

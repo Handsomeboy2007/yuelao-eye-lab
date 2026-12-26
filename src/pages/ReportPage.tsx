@@ -293,6 +293,36 @@ export default function ReportPage() {
         </div>
       </div>
 
+      <section className="relative overflow-hidden border-b border-ink/10 bg-gradient-to-br from-[#FFF4DF] via-[#FFE9DB] to-[#E4F2FF]">
+        <div
+          className="pointer-events-none absolute -right-14 -top-24 h-64 w-64 rounded-full bg-[#FFD2A6]/45 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="shell relative flex flex-col gap-5 py-6 md:flex-row md:items-center md:justify-between md:gap-8 md:py-7">
+          <div className="flex items-start gap-3.5">
+            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D55F3F] px-3 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-white shadow-sm">
+              新 · V2
+            </span>
+            <div>
+              <p className="font-serif text-[1.45rem] leading-tight tracking-[-0.01em] text-ink">
+                颜值实验室开门了。
+              </p>
+              <p className="mt-1.5 max-w-2xl text-[12px] leading-6 text-ash-dark">
+                点开每一张照片的六处五官评分，看局部放大与注解；再玩氛围联想、有梗点评、一键上镜和找五官。
+              </p>
+            </div>
+          </div>
+          <Link
+            to={`/report/${report.id}/lab`}
+            data-testid="open-lab"
+            className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 self-start rounded-full bg-[#D55F3F] px-5 py-3 text-[12px] font-semibold tracking-[0.02em] text-white shadow-[0_12px_26px_rgba(213,95,63,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#BF5133] md:self-auto"
+          >
+            进入颜值实验室
+            <ArrowRight size={15} strokeWidth={1.7} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
       <section id="dimensions" className="scroll-mt-32 border-b border-ink/10 bg-paper py-16 md:scroll-mt-36 md:py-24">
         <div className="shell">
           <ReportSectionIntro

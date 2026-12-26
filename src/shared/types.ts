@@ -1,3 +1,5 @@
+import type { FaceFeatureKey, FaceVisibility, VibeKind } from './face-features';
+
 export const GENDERS = ['male', 'female', 'other'] as const;
 export type Gender = (typeof GENDERS)[number];
 
@@ -156,8 +158,47 @@ export interface Narrative {
   };
 }
 
+/** 相对整张图片的归一化框：左上角为原点，取值 0–1。 */
+export interface FaceBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PhotoFeatureScore {
+  key: FaceFeatureKey;
+  name: string;
+  /** 0–10 的主观区域评分，不是测量值。 */
+  score: number;
+  note: string;
+  box: FaceBox;
+  visibility: FaceVisibility;
+}
+
+/** 每张照片各自的可见区域评分；照片顺序与用户上传顺序一致。 */
+export interface PhotoAnalysis {
+  photoIndex: number;
+  label: string;
+  summary: string;
+  features: PhotoFeatureScore[];
+}
+
+export interface VibeMatch {
+  name: string;
+  kind: VibeKind;
+  /** 25–88 的主观氛围联想指数，不是概率或真实相似度。 */
+  match: number;
+  reason: string;
+}
+
+export interface HumorCopy {
+  headline: string;
+  lines: string[];
+}
+
 export interface AnalysisReport {
-  schemaVersion: 1;
+  schemaVersion: 2;
   id: string;
   createdAt: string;
   mode: 'ai' | 'demo';
@@ -184,6 +225,12 @@ export interface AnalysisReport {
     honestNote: string;
     nextStep: string;
   };
+  /** V2：逐张照片、逐可见区域的主观评分与近似定位。 */
+  photoAnalyses: PhotoAnalysis[];
+  /** V2：3 条明星 / 动漫氛围联想，仅供娱乐，不是人脸识别。 */
+  vibeMatches: VibeMatch[];
+  /** V2：只调侃照片与造型、不攻击五官的幽默文案。 */
+  humor: HumorCopy;
   limitations: string[];
   meta: {
     disclaimer: string;

@@ -148,7 +148,7 @@ test.describe('desktop demo flow', () => {
     await expect(page.getByTestId('advice-clear-data')).toHaveText('再次点击确认清除');
     await page.getByTestId('advice-clear-data').click();
     await expect(page).toHaveURL(/#\/$/);
-    const stored = await page.evaluate(() => window.sessionStorage.getItem('yuelao-eye.report.v1'));
+    const stored = await page.evaluate(() => window.sessionStorage.getItem('yuelao-eye.report.v2'));
     expect(stored).toBeNull();
 
     expect(errors).toEqual([]);

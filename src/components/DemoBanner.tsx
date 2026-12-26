@@ -2,11 +2,17 @@ import { ArrowUpRight, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface DemoBannerProps {
-  context: 'report' | 'advice';
+  context: 'report' | 'advice' | 'lab';
 }
 
 /** 必须在任何演示分数出现前就能被看到：明确说明数据为虚构示例，而非照片分析。 */
 export function DemoBanner({ context }: DemoBannerProps) {
+  const message =
+    context === 'report'
+      ? '以下评分、排名与建议均为固定虚构示例，并非对上传照片的真实分析。'
+      : context === 'advice'
+        ? '以下行动建议来自虚构示例，并非针对上传照片的真实建议。'
+        : '本页五官评分、氛围联想与幽默点评都是固定示例，不对应你的上传照片；示例插画仅用于演示可点击的五官互动。';
   return (
     <div
       data-testid="demo-banner"
@@ -21,9 +27,7 @@ export function DemoBanner({ context }: DemoBannerProps) {
           </span>
           <p className="text-[12px] leading-5 text-ash-dark md:text-[13px]">
             <strong className="font-semibold text-ink">
-              {context === 'report'
-                ? '以下评分、排名与建议均为固定虚构示例，并非对上传照片的真实分析。'
-                : '以下行动建议来自虚构示例，并非针对上传照片的真实建议。'}
+              {message}
             </strong>{' '}
             当前未连接可用的多模态 AI 服务。
           </p>

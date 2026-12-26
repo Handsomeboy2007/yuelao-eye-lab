@@ -3,8 +3,9 @@ import { createDemoReport } from '../src/shared/demo-report';
 import type { AnalyzeRequestInput } from '../server/request-schema';
 
 /** Convert the curated demo copy into the AI raw schema. Keeps valid fixture copy in one place. */
-export function makeRawAnalysis(): AiAnalysisRaw {
+export function makeRawAnalysis(imageCount = 1): AiAnalysisRaw {
   const demo = createDemoReport({ createdAt: '2026-01-01T00:00:00.000Z' });
+  const firstPhoto = demo.photoAnalyses[0];
   const raw = {
     overallSummary: demo.overall.summary,
     nativeEvaluation: demo.narrative.nativeEvaluation,
@@ -35,6 +36,22 @@ export function makeRawAnalysis(): AiAnalysisRaw {
     })),
     summary: demo.summary,
     limitations: demo.limitations.slice(0, 2),
+    photoAnalyses: Array.from({ length: imageCount }, (_, index) => ({
+      photoIndex: index,
+      summary:
+        index === 0
+          ? firstPhoto.summary
+          : `第 ${index + 1} 张测试照片的可见范围说明：正面平光，仅用于验证逐张分析覆盖。`,
+      features: firstPhoto.features.map((feature) => ({
+        key: feature.key,
+        score: feature.score,
+        visibility: feature.visibility,
+        note: feature.note,
+        box: feature.box,
+      })),
+    })),
+    vibeMatches: demo.vibeMatches,
+    humor: demo.humor,
   };
   return aiAnalysisRawSchema.parse(raw);
 }
@@ -69,6 +86,6 @@ export function modelReply(payload: unknown): Response {
   });
 }
 
-export function okAiPayload(): unknown {
-  return { status: 'ok', analysis: makeRawAnalysis() };
+export function okAiPayload(imageCount = 1): unknown {
+  return { status: 'ok', analysis: makeRawAnalysis(imageCount) };
 }

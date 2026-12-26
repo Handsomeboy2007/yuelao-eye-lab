@@ -125,7 +125,7 @@ export default function PrivacyPage() {
                     </p>
                     <p>
                       <strong className="font-medium text-ink">本站代码不写入数据库或文件</strong>
-                      ：不把照片保存到磁盘、对象存储或日志，不将照片用于训练模型，也不用于人脸识别、身份比对或构建人脸库。服务端只在单次请求的内存中短暂持有它，请求结束即释放。
+                      ：不把照片保存到磁盘、对象存储或日志，不将照片用于训练模型，也不用于人脸识别、身份比对或构建人脸库。服务端只在单次请求的内存中短暂持有它，请求结束即释放。颜值实验室的“氛围联想”只是模型输出的风格文字，不是人脸识别或生物特征比对，指数不代表真实相似度。
                     </p>
                     <p>
                       <strong className="font-medium text-ink">演示模式</strong>
@@ -146,8 +146,8 @@ export default function PrivacyPage() {
                   </h2>
                   <div className="prose-cn mt-4">
                     <p>
-                      <strong className="font-medium text-ink">待分析照片</strong>
-                      ：只存在于当前页面的内存 object URL 中。切换到别的页面、提交、刷新或关闭标签页后会释放；上传页与报告页都提供“清除本机数据”按钮，可立即释放待分析照片。
+                      <strong className="font-medium text-ink">待分析照片与实验室预览</strong>
+                      ：只存在于当前标签页的内存 object URL 中。演示模式在分析后释放；真实 AI 分析成功后，压缩后的预览只保留在当前标签页内存中，供五官放大镜与一键上镜使用，不写入 sessionStorage、localStorage、IndexedDB 或服务器文件。刷新、关闭标签页、完成下一次分析或点击“清除本机数据”即释放。一键美颜的裁切与调色只在浏览器 Canvas 中完成，不会上传给美颜服务。
                     </p>
                     <p>
                       <strong className="font-medium text-ink">真实分析报告</strong>
@@ -191,7 +191,7 @@ export default function PrivacyPage() {
                     {[
                       '不上传照片、不填写任何可选资料，直接退出或查看虚构示例。',
                       '在照片卡片右上角或预览弹窗中删除任意照片；离开上传页即释放全部预览。',
-                      '在报告页、行动方案页、隐私页或页脚点击“清除本机数据”（需二次确认），删除 sessionStorage 中的报告并释放待分析照片。',
+                      '在报告页、行动方案页、颜值实验室、隐私页或页脚点击“清除本机数据”（需二次确认），删除 sessionStorage 中的报告并释放待分析照片与实验室内存预览。',
                       '关闭标签页或退出无痕窗口，当前标签页内存与 sessionStorage 会被清除。',
                       '因为服务端不存储照片与报告，所以没有服务端副本可供检索或删除；第三方模型提供商的记录需按其政策另行行使权利。',
                     ].map((item, index) => (

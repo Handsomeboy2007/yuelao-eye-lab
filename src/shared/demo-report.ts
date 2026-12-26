@@ -1,7 +1,16 @@
 import { ADVICE_CATEGORY_LABELS, DIMENSION_BY_KEY } from './dimensions';
 import { buildPositioning, getTier, getTierInfo } from './ranking';
 import { FIXED_LIMITATIONS, REPORT_DISCLAIMER, REPORT_PRIVACY_NOTE } from './report-copy';
-import type { AdviceItem, AnalysisReport, DimensionKey, ScoreDimension } from './types';
+import type {
+  AdviceItem,
+  AnalysisReport,
+  DimensionKey,
+  HumorCopy,
+  PhotoAnalysis,
+  PhotoFeatureScore,
+  ScoreDimension,
+  VibeMatch,
+} from './types';
 
 export interface DemoReportOptions {
   photosAnalyzed?: number;
@@ -197,6 +206,98 @@ const DEMO_ADVICE: AdviceItem[] = [
   },
 ];
 
+/** 对应 public/sample-portrait.svg（900×1125 示例插画）的归一化近似框。 */
+const DEMO_PHOTO_FEATURES: PhotoFeatureScore[] = [
+  {
+    key: 'eyes',
+    name: '眼睛',
+    score: 7.8,
+    visibility: 'clear',
+    note: '眼型偏长，黑白对比干净，平视时眼神清亮；上睑略遮瞳，照片里显得有一点点困。拍照时看镜头上方一点、眼神聚焦，神采会更足。',
+    box: { x: 0.3222, y: 0.3911, width: 0.3556, height: 0.0667 },
+  },
+  {
+    key: 'brows',
+    name: '眉毛',
+    score: 7.2,
+    visibility: 'clear',
+    note: '眉形自然，眉头到眉峰的过渡柔和，眉尾略散。不需要重画，修干净眉尾杂毛、顺着原生走向补一点灰棕色，精神感会更利落。',
+    box: { x: 0.3222, y: 0.3422, width: 0.3556, height: 0.0533 },
+  },
+  {
+    key: 'nose',
+    name: '鼻子',
+    score: 6.5,
+    visibility: 'clear',
+    note: '鼻梁线条顺直，鼻头偏圆润，正面平光把鼻翼的存在感放大了。这是光线和镜头带来的呈现差异，换成侧上方自然光会更立体。',
+    box: { x: 0.4444, y: 0.4622, width: 0.1111, height: 0.0996 },
+  },
+  {
+    key: 'mouth',
+    name: '嘴唇',
+    score: 7.0,
+    visibility: 'clear',
+    note: '唇形自然、厚薄适中，唇色偏淡、状态略干。日常薄涂接近原生唇色的润唇膏，拍照时放松地提一点嘴角，气色会更好。',
+    box: { x: 0.4222, y: 0.5822, width: 0.1556, height: 0.0711 },
+  },
+  {
+    key: 'jaw',
+    name: '下颌轮廓',
+    score: 6.8,
+    visibility: 'partial',
+    note: '正面可见的下颌线平顺但不够清晰，侧脸轮廓没有提供，只能作参考。拍照时沉肩、微收下巴，发型两侧收干净会让线条更清楚。',
+    box: { x: 0.2889, y: 0.5511, width: 0.4222, height: 0.16 },
+  },
+  {
+    key: 'skin',
+    name: '皮肤',
+    score: 7.4,
+    visibility: 'clear',
+    note: '肤色均匀、底子干净，眼下和鼻翼有一点点暗沉。规律保湿、防晒与早睡，比反复叠加遮瑕更能留下清透的光泽。',
+    box: { x: 0.3111, y: 0.4756, width: 0.0778, height: 0.0667 },
+  },
+];
+
+const DEMO_PHOTO_ANALYSES: PhotoAnalysis[] = [
+  {
+    photoIndex: 0,
+    label: '示例插画 · 正面',
+    summary: '正面平视、光线均匀的示例插画；六处定位与评分均为固定示例，不对应任何真实上传照片。',
+    features: DEMO_PHOTO_FEATURES,
+  },
+];
+
+const DEMO_VIBE_MATCHES: VibeMatch[] = [
+  {
+    name: '白敬亭',
+    kind: 'celebrity',
+    match: 64,
+    reason: '清爽、克制的少年感，搭配干净的眉眼与书卷气，属于同一频道的气质参考。',
+  },
+  {
+    name: '夏目贵志',
+    kind: 'anime',
+    match: 57,
+    reason: '温和、没有攻击性的治愈系氛围，是这份示例里最接近的二次元气质联想。',
+  },
+  {
+    name: '彭于晏',
+    kind: 'celebrity',
+    match: 41,
+    reason: '硬朗、运动感更强的路线。示例里的轮廓清晰度还没走到那一挂，适合当作风格灵感。',
+  },
+];
+
+const DEMO_HUMOR: HumorCopy = {
+  headline: '真话是：底子在线，这张照片有点拖后腿。',
+  lines: [
+    '眉眼是清清爽爽的「图书馆靠窗位」氛围，但平光加贴头皮发型，硬是把你导成了「刚开完组会的助教」——不是颜值掉线，是灯光太抢戏。',
+    '中庭略长、眉毛偏淡，再加正面近拍，就像好听的歌被开成了 0.8 倍速：不是不行，是拍子没踩上。退后半步、镜头略高，气场马上回来。',
+    '鼻头圆一点本来很亲和，真该被吐槽的是「平光 + 近拍」这对放大镜组合。放心，我只拿照片和造型开涮，不拿你的五官当笑话。',
+    '我爱说真话：这张底子值得一次认真理发、一束侧上方自然光和一次放松的笑，而不是一张随手拍就给自己的颜值结案。',
+  ],
+};
+
 /** 固定的虚构示例报告。不与任何上传照片关联，不得作为真实 AI 分析展示。 */
 export function createDemoReport(options: DemoReportOptions = {}): AnalysisReport {
   const overallScore =
@@ -210,7 +311,7 @@ export function createDemoReport(options: DemoReportOptions = {}): AnalysisRepor
   const positioning = buildPositioning(overallScore, socialAdvantages);
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: 'demo',
     createdAt: options.createdAt ?? new Date().toISOString(),
     mode: 'demo',
@@ -305,6 +406,9 @@ export function createDemoReport(options: DemoReportOptions = {}): AnalysisRepor
       nextStep:
         '从高优先级里选 1–2 项执行 4 周，再在同样的自然光和角度下重拍对比。不要用一张照片给自己下永久结论。',
     },
+    photoAnalyses: DEMO_PHOTO_ANALYSES,
+    vibeMatches: DEMO_VIBE_MATCHES,
+    humor: DEMO_HUMOR,
     limitations: [
       '未提供标准侧面照，无法可靠判断鼻额角、下颌角与侧面立体度。',
       '发际线被部分遮挡，上庭比例与额头形态的判断受限。',

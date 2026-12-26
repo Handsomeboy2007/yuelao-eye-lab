@@ -1,9 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import type { AiAnalysisRaw } from '../src/shared/ai-schema';
-import { ADVICE_CATEGORY_LABELS, DIMENSION_BY_KEY, DIMENSION_SPECS } from '../src/shared/dimensions';
+import {
+  ADVICE_CATEGORY_LABELS,
+  DIMENSION_BY_KEY,
+  DIMENSION_SPECS,
+  PHOTO_TYPE_LABELS,
+} from '../src/shared/dimensions';
+import { FACE_FEATURE_SPECS } from '../src/shared/face-features';
 import { buildPositioning, clampScore, getTier, getTierInfo } from '../src/shared/ranking';
 import { FIXED_LIMITATIONS, REPORT_DISCLAIMER, REPORT_PRIVACY_NOTE } from '../src/shared/report-copy';
-import { ADVICE_CATEGORIES, type AdviceItem, type AnalysisReport, type ScoreDimension } from '../src/shared/types';
+import {
+  ADVICE_CATEGORIES,
+  type AdviceItem,
+  type AnalysisReport,
+  type FaceBox,
+  type PhotoAnalysis,
+  type PhotoFeatureScore,
+  type ScoreDimension,
+} from '../src/shared/types';
 import type { AnalyzeRequestInput } from './request-schema';
 
 export interface BuildReportOptions {
@@ -15,6 +29,19 @@ export interface BuildReportOptions {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function normalizeBox(box: FaceBox): FaceBox {
+  const x = clamp01(box.x);
+  const y = clamp01(box.y);
+  const width = Math.max(0.02, Math.min(box.width, 1 - x));
+  const height = Math.max(0.02, Math.min(box.height, 1 - y));
+  const round = (value: number) => Math.round(value * 10_000) / 10_000;
+  return { x: round(x), y: round(y), width: round(width), height: round(height) };
 }
 
 export function buildReportFromAi(raw: AiAnalysisRaw, options: BuildReportOptions): AnalysisReport {
@@ -66,8 +93,32 @@ export function buildReportFromAi(raw: AiAnalysisRaw, options: BuildReportOption
     new Set([...raw.limitations.map((item) => item.trim()), ...FIXED_LIMITATIONS]),
   ).slice(0, 6);
 
+  const photoAnalyses: PhotoAnalysis[] = [...raw.photoAnalyses]
+    .sort((left, right) => left.photoIndex - right.photoIndex)
+    .map((photo) => {
+      const features: PhotoFeatureScore[] = FACE_FEATURE_SPECS.map((spec) => {
+        const item = photo.features.find((feature) => feature.key === spec.key);
+        if (!item) throw new Error(`Missing validated feature: ${spec.key}`);
+        return {
+          key: spec.key,
+          name: spec.name,
+          score: round1(Math.min(10, Math.max(0, item.score))),
+          note: item.note,
+          box: normalizeBox(item.box),
+          visibility: item.visibility,
+        };
+      });
+      const photoType = options.request.images[photo.photoIndex]?.photoType ?? 'auto';
+      return {
+        photoIndex: photo.photoIndex,
+        label: PHOTO_TYPE_LABELS[photoType] ?? '自动判断',
+        summary: photo.summary,
+        features,
+      };
+    });
+
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: options.id ?? randomUUID(),
     createdAt: now.toISOString(),
     mode: 'ai',
@@ -92,6 +143,9 @@ export function buildReportFromAi(raw: AiAnalysisRaw, options: BuildReportOption
     priorities: raw.priorities,
     advice,
     summary: raw.summary,
+    photoAnalyses,
+    vibeMatches: raw.vibeMatches,
+    humor: raw.humor,
     limitations,
     meta: {
       disclaimer: REPORT_DISCLAIMER,

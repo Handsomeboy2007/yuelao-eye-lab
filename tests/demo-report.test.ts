@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoReport } from '../src/shared/demo-report';
 import { ADVICE_CATEGORY_LABELS, DIMENSION_SPECS } from '../src/shared/dimensions';
+import { FACE_FEATURE_KEYS, VIBE_KINDS } from '../src/shared/face-features';
 import { ADVICE_CATEGORIES, DIMENSION_KEYS } from '../src/shared/types';
 
 describe('demo report (fictional, fixed sample)', () => {
@@ -11,7 +12,7 @@ describe('demo report (fictional, fixed sample)', () => {
     expect(report.id).toBe('demo');
     expect(report.model).toBeNull();
     expect(report.createdAt).toBe('2026-01-02T03:04:05.000Z');
-    expect(report.schemaVersion).toBe(1);
+    expect(report.schemaVersion).toBe(2);
   });
 
   it('contains exactly eight dimensions in the documented order with the right maxima', () => {
@@ -79,5 +80,51 @@ describe('demo report (fictional, fixed sample)', () => {
     expect(createDemoReport({ photosAnalyzed: 9 }).photosAnalyzed).toBe(4);
     expect(JSON.stringify(report)).not.toContain('data:image');
     expect(JSON.stringify(report)).not.toContain('base64');
+  });
+
+  it('includes six visible-region scores with valid normalized boxes for the sample portrait', () => {
+    expect(report.photoAnalyses).toHaveLength(1);
+    const photo = report.photoAnalyses[0];
+    expect(photo.photoIndex).toBe(0);
+    expect(photo.label).toContain('示例插画');
+    expect(photo.summary.length).toBeGreaterThan(10);
+    expect(photo.features.map((feature) => feature.key)).toEqual([...FACE_FEATURE_KEYS]);
+    for (const feature of photo.features) {
+      expect(feature.name.length).toBeGreaterThan(0);
+      expect(feature.score).toBeGreaterThanOrEqual(0);
+      expect(feature.score).toBeLessThanOrEqual(10);
+      expect(feature.note.length).toBeGreaterThan(10);
+      expect(['clear', 'partial', 'limited']).toContain(feature.visibility);
+      expect(feature.box.x).toBeGreaterThanOrEqual(0);
+      expect(feature.box.y).toBeGreaterThanOrEqual(0);
+      expect(feature.box.width).toBeGreaterThan(0);
+      expect(feature.box.height).toBeGreaterThan(0);
+      expect(feature.box.x + feature.box.width).toBeLessThanOrEqual(1);
+      expect(feature.box.y + feature.box.height).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('includes three non-biometric vibe matches with both celebrity and anime references', () => {
+    expect(report.vibeMatches).toHaveLength(3);
+    expect(new Set(report.vibeMatches.map((item) => item.name)).size).toBe(3);
+    expect(report.vibeMatches.every((item) => VIBE_KINDS.includes(item.kind))).toBe(true);
+    expect(report.vibeMatches.some((item) => item.kind === 'celebrity')).toBe(true);
+    expect(report.vibeMatches.some((item) => item.kind === 'anime')).toBe(true);
+    for (const match of report.vibeMatches) {
+      expect(Number.isInteger(match.match)).toBe(true);
+      expect(match.match).toBeGreaterThanOrEqual(25);
+      expect(match.match).toBeLessThanOrEqual(88);
+      expect(match.reason.length).toBeGreaterThan(10);
+    }
+    expect(JSON.stringify(report.vibeMatches)).not.toContain('相似度');
+  });
+
+  it('keeps the humorous copy playful without insulting appearance', () => {
+    expect(report.humor.headline.length).toBeGreaterThan(10);
+    expect(report.humor.lines.length).toBeGreaterThanOrEqual(2);
+    expect(report.humor.lines.length).toBeLessThanOrEqual(4);
+    const allHumor = [report.humor.headline, ...report.humor.lines].join('\n');
+    expect(allHumor).toContain('真话');
+    expect(allHumor).not.toMatch(/丑|缺陷|畸形|蒜头鼻|马里奥|娘娘腔/);
   });
 });

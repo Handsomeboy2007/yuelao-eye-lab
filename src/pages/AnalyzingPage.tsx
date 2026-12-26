@@ -14,6 +14,7 @@ import { AnalysisError, requestAnalysis } from '@/lib/api';
 import { formatElapsed } from '@/lib/format';
 import { formatBytes } from '@/lib/images';
 import { clearPendingJob, getPendingJob, type PendingJob } from '@/lib/job-store';
+import { clearReportMedia, saveReportMedia } from '@/lib/report-media';
 import { saveReport } from '@/lib/report-storage';
 import { PHOTO_TYPE_LABELS } from '@/shared/dimensions';
 import { createDemoReport } from '@/shared/demo-report';
@@ -130,7 +131,10 @@ export default function AnalyzingPage() {
       return [
         { title: '提交照片', description: '已在本机压缩，通过 HTTPS 发送到本站服务端。' },
         { title: '模型阅读', description: '多模态模型按八维框架阅读可见线索并评分。' },
-        { title: '整理与清理', description: '校验结构、计算总分与定位，然后释放照片。' },
+        {
+          title: '整理与清理',
+          description: '校验结构、计算总分与定位；预览仅留在本机内存，供实验室互动使用，刷新或清除即释放。',
+        },
       ];
     }
     return [
@@ -167,13 +171,17 @@ export default function AnalyzingPage() {
         if (cancelled) return;
 
         if (report.mode === 'demo') {
+          clearReportMedia();
           clearPendingJob(true);
           navigate('/report/demo', { replace: true });
           return;
         }
 
         saveReport(report);
-        clearPendingJob(true);
+        // 真实报告的五官放大镜与一键上镜需要预览图：把 object URL 的所有权转给内存 media store，
+        // 仍然不写入任何浏览器持久化存储或服务器文件。
+        saveReportMedia(report.id, job.images);
+        clearPendingJob(false);
         navigate(`/report/${report.id}`, { replace: true });
       } catch (error) {
         if (cancelled) return;
@@ -471,7 +479,7 @@ export default function AnalyzingPage() {
                   <span>
                     {isDemo
                       ? '示例数据与照片无关；报告会持续标注“演示模式”。'
-                      : '照片只在本次请求中使用；完成后自动释放本机预览。'}
+                      : '照片只用于本次 AI 请求；完成后预览仅留在本机内存供实验室互动，刷新、关闭或清除即释放。'}
                   </span>
                 </div>
               </div>
