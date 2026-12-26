@@ -4644,6 +4644,23 @@ function extractContent(payload) {
 	}).join("");
 	return "";
 }
+/** 读取服务商错误提示用于排查；绝不包含或回显 API Key。 */
+async function providerErrorDetail(response, apiKey) {
+	try {
+		const text = (await response.text()).slice(0, 2e3);
+		let detail = text;
+		try {
+			const payload = JSON.parse(text);
+			if (typeof payload.error === "string") detail = payload.error;
+			else if (payload.error && typeof payload.error.message === "string") detail = payload.error.message;
+			else if (typeof payload.message === "string") detail = payload.message;
+			else if (typeof payload.msg === "string") detail = payload.msg;
+		} catch {}
+		return detail.split(apiKey).join("[redacted]").replace(/\s+/g, " ").trim().slice(0, 160);
+	} catch {
+		return "";
+	}
+}
 /** 调用 OpenAI 兼容的 Chat Completions 多模态接口，返回模型原始文本。 */
 async function callVisionModel(messages, config, fetchImpl = fetch) {
 	const outboundMessages = config.imageUrlMode === "raw_base64" ? messages.map((message) => {
@@ -4685,11 +4702,13 @@ async function callVisionModel(messages, config, fetchImpl = fetch) {
 		throw new AnalysisError(502, "AI_UNREACHABLE", "无法连接 AI 服务。请检查服务端网络、AI_API_BASE_URL 与模型服务状态。", true);
 	}
 	if (!response.ok) {
+		const detail = await providerErrorDetail(response, config.apiKey);
+		const suffix = detail ? `（服务商提示：${detail}）` : "";
 		if (response.status === 401 || response.status === 403) throw new AnalysisError(502, "AI_AUTH_FAILED", "AI 服务鉴权失败，请检查服务端的 AI_API_KEY 配置。", false);
 		if (response.status === 404) throw new AnalysisError(502, "AI_MODEL_NOT_FOUND", "AI 服务找不到指定模型或接口，请检查服务端 AI_MODEL 与 AI_API_BASE_URL。", false);
-		if (response.status === 429) throw new AnalysisError(503, "AI_RATE_LIMITED", "AI 服务当前繁忙或额度受限，请稍后再试。", true);
-		if (response.status >= 500) throw new AnalysisError(502, "AI_UPSTREAM_ERROR", "AI 服务暂时不可用，请稍后再试。", true);
-		throw new AnalysisError(502, "AI_REQUEST_REJECTED", "AI 服务拒绝了本次请求。请确认 AI_MODEL 支持图像输入，并检查服务端接口配置。", false);
+		if (response.status === 429) throw new AnalysisError(503, "AI_RATE_LIMITED", `AI 服务当前繁忙或额度受限，请稍后再试。${suffix}`, true);
+		if (response.status >= 500) throw new AnalysisError(502, "AI_UPSTREAM_ERROR", `AI 服务暂时不可用，请稍后再试。${suffix}`, true);
+		throw new AnalysisError(502, "AI_REQUEST_REJECTED", `AI 服务拒绝了本次请求。请确认 AI_MODEL 支持图像输入，并检查服务端接口配置。${suffix}`, false);
 	}
 	let payload;
 	try {

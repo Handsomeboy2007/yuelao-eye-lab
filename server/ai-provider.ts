@@ -79,6 +79,35 @@ function extractContent(payload: ProviderResponse): string {
   return '';
 }
 
+/** 读取服务商错误提示用于排查；绝不包含或回显 API Key。 */
+async function providerErrorDetail(response: Response, apiKey: string): Promise<string> {
+  try {
+    const text = (await response.text()).slice(0, 2000);
+    let detail = text;
+    try {
+      const payload = JSON.parse(text) as {
+        error?: { message?: unknown } | string;
+        message?: unknown;
+        msg?: unknown;
+      };
+      if (typeof payload.error === 'string') detail = payload.error;
+      else if (payload.error && typeof payload.error.message === 'string') detail = payload.error.message;
+      else if (typeof payload.message === 'string') detail = payload.message;
+      else if (typeof payload.msg === 'string') detail = payload.msg;
+    } catch {
+      // 非 JSON 错误页保留截断后的文本。
+    }
+    return detail
+      .split(apiKey)
+      .join('[redacted]')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+  } catch {
+    return '';
+  }
+}
+
 /** 调用 OpenAI 兼容的 Chat Completions 多模态接口，返回模型原始文本。 */
 export async function callVisionModel(
   messages: ChatMessage[],
@@ -147,6 +176,8 @@ export async function callVisionModel(
   }
 
   if (!response.ok) {
+    const detail = await providerErrorDetail(response, config.apiKey);
+    const suffix = detail ? `（服务商提示：${detail}）` : '';
     if (response.status === 401 || response.status === 403) {
       throw new AnalysisError(502, 'AI_AUTH_FAILED', 'AI 服务鉴权失败，请检查服务端的 AI_API_KEY 配置。', false);
     }
@@ -159,15 +190,15 @@ export async function callVisionModel(
       );
     }
     if (response.status === 429) {
-      throw new AnalysisError(503, 'AI_RATE_LIMITED', 'AI 服务当前繁忙或额度受限，请稍后再试。', true);
+      throw new AnalysisError(503, 'AI_RATE_LIMITED', `AI 服务当前繁忙或额度受限，请稍后再试。${suffix}`, true);
     }
     if (response.status >= 500) {
-      throw new AnalysisError(502, 'AI_UPSTREAM_ERROR', 'AI 服务暂时不可用，请稍后再试。', true);
+      throw new AnalysisError(502, 'AI_UPSTREAM_ERROR', `AI 服务暂时不可用，请稍后再试。${suffix}`, true);
     }
     throw new AnalysisError(
       502,
       'AI_REQUEST_REJECTED',
-      'AI 服务拒绝了本次请求。请确认 AI_MODEL 支持图像输入，并检查服务端接口配置。',
+      `AI 服务拒绝了本次请求。请确认 AI_MODEL 支持图像输入，并检查服务端接口配置。${suffix}`,
       false,
     );
   }
