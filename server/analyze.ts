@@ -95,10 +95,10 @@ export async function runAnalysis(
   let lastAttemptDuration = 0;
   let activeConfig = config;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const attemptStartedAt = Date.now();
     const mayRetry = () =>
-      attempt === 0 && Date.now() - analysisStartedAt + lastAttemptDuration < 260_000;
+      attempt < 2 && Date.now() - analysisStartedAt + lastAttemptDuration < 260_000;
     let modelText: string;
     try {
       modelText = await callVisionModel(messages, activeConfig, fetchImpl);
@@ -115,7 +115,7 @@ export async function runAnalysis(
       if (error instanceof AnalysisError) {
         if (
           error.code === 'AI_RATE_LIMITED' &&
-          attempt === 0 &&
+          attempt < 2 &&
           activeConfig.model === 'glm-4.6v-flash'
         ) {
           activeConfig = {
@@ -149,7 +149,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        'AI 返回的报告格式不合法，已重试一次仍未成功。请稍后再试或更换多模态模型。',
+        'AI 返回的报告格式不合法，已重试仍未成功。请稍后再试或更换多模态模型。',
         true,
       );
     }
@@ -175,7 +175,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        'AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。',
+        'AI 返回的报告结构不完整，已重试仍未成功。请稍后再试或更换多模态模型。',
         true,
       );
     }
@@ -205,7 +205,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        'AI 没有为每张照片都返回完整区域评分，已重试一次仍未成功。请稍后再试。',
+        'AI 没有为每张照片都返回完整区域评分，已重试仍未成功。请稍后再试。',
         true,
       );
     }

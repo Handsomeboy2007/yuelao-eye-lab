@@ -147,7 +147,7 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 | `AI_MODEL` | 否 | `gpt-4.1-mini` | 支持图像输入的 OpenAI 兼容模型 |
 | `AI_API_BASE_URL` | 否 | `https://api.openai.com/v1` | OpenAI 兼容接口基础地址，不要以 `/chat/completions` 结尾（也可直接写完整地址） |
 | `AI_JSON_MODE` | 否 | `true` | 发送 `response_format: {"type":"json_object"}`；个别兼容服务不支持时设为 `false` |
-| `AI_MAX_OUTPUT_TOKENS` | 否 | `16000` | 单次输出上限（范围 1000–32000）；V2 的完整 JSON 用 9000 会被截断，所以默认提高到 16000。旧的 `AI_MAX_TOKENS` 已废弃 |
+| `AI_MAX_OUTPUT_TOKENS` | 否 | `24000` | 单次输出上限（范围 1000–32000）；V2 的完整 JSON 用 9000 会被截断，默认提高到 24000 给模型留足闭合 JSON 的空间。旧的 `AI_MAX_TOKENS` 已废弃 |
 | `AI_TEMPERATURE` | 否 | `0.25` | 降低随意性 |
 | `AI_PROVIDER_TIMEOUT_MS` | 否 | `240000` | 服务端模型超时，最大 285000；Vercel Hobby 的 Fluid Compute 现在允许 `maxDuration: 300`。旧的 `AI_TIMEOUT_MS` 已废弃 |
 | `AI_IMAGE_URL_MODE` | 否 | `data_url` | 图片传参方式；智谱要求 `raw_base64`（裸 base64），OpenAI 等保持默认 `data_url` |
@@ -183,7 +183,7 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 1. 浏览器校验照片并压成 JPEG（最长边 ≤ 1600 px，quality 0.86）；总 data URL 长度限制 3.2M 字符，超出时本机自适应再压缩。
 2. `/api/analyze` 用 Zod 校验请求；未配置密钥则返回虚构 `demo` 报告。
 3. 真实模式调用 `{AI_API_BASE_URL}/chat/completions`，以 `image_url` data URL 输入多张照片，system prompt 内置八维定义、锚点、安全边界与输出 schema（含 V2 逐张五官 `photoAnalyses`、`vibeMatches`、`humor`）。
-4. AI 返回文本 → 从 Markdown 代码围栏（如有）提取 JSON → Zod 校验（6 个区域齐全、3 条氛围联想同时含明星与动漫、幽默 2–4 句等）→ 再校验 `photoAnalyses` 是否逐张覆盖所有上传照片。最多自动重试一次；仍失败返回明确错误。
+4. AI 返回文本 → 从 Markdown 代码围栏（如有）提取 JSON；对尾随逗号、未转义引号 / 换行等小语法瑕疵用 `jsonrepair` 容错 → Zod 校验（6 个区域齐全、3 条氛围联想同时含明星与动漫、幽默 2–4 句等）→ 再校验 `photoAnalyses` 是否逐张覆盖所有上传照片。在 260 秒预算内最多自动重试两次；仍失败返回明确错误。为适配免费模型偏精炼的中文，过高的最低字数门槛已适当放宽（结构和数量仍严格）。
 5. 服务端用八项之和计算总分，按固定映射计算段位、排名区间、班级和班草 / 校草结论；模型不能自编这些数字。区域评分会夹紧到 0–10；近似框归一化到 0–1 并夹紧到画面内，区域顺序按眼睛→眉毛→鼻子→嘴唇→下颌轮廓→皮肤规范排序。
 6. 报告只含文字 / 数值 / 归一化近似框，不包含任何照片或 data URL；客户端只把 AI 报告存入 `sessionStorage`（键 `yuelao-eye.report.v2`）。照片预览另存在一个非持久化的内存 store 中，仅用于本次标签页的实验室交互。
 
@@ -199,14 +199,14 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 | `AI_IMAGE_URL_MODE` | `raw_base64` |
 | `AI_THINKING` | `disabled` |
 | `AI_JSON_MODE` | `true`；若服务商报 response_format 不支持，再改为 `false` |
-| `AI_MAX_OUTPUT_TOKENS` | `16000`（上限 32000） |
+| `AI_MAX_OUTPUT_TOKENS` | `24000`（上限 32000） |
 | `AI_PROVIDER_TIMEOUT_MS` | `240000`（最大 285000；Vercel 分析函数 maxDuration 为 300 秒） |
 
 参考：[GLM-4.6V-Flash 官方文档](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash.md) · [智谱快速开始与 API Key](https://docs.bigmodel.cn/cn/guide/start/quick-start.md) · [模型概览](https://docs.bigmodel.cn/cn/guide/start/model-overview.md)。如果部署到 Vercel，整个项目同源即可，无需设置 `VITE_API_BASE_URL` 或 `ALLOWED_ORIGINS`。
 
 智谱免费模型可能返回 `429`（高峰期限流）。当前适配器在 `glm-4.6v-flash` 被限流时会自动尝试同账号的备用免费模型 `glm-4.1v-thinking-flash`；仍失败时把服务商的中文提示传到页面，不会伪造报告。免费模型的额度、并发与繁忙程度以智谱官方为准，若长期限流可稍后再试、换模型或给智谱账户充值后改用付费视觉模型。
 
-> 生产环境的 Netlify 异步任务会在 `Vercel` 分析函数上等待最多 300 秒；`AI_MAX_OUTPUT_TOKENS` 建议保持 16000，`AI_PROVIDER_TIMEOUT_MS` 建议 240000。V2 报告字段多，9000 tokens 可能把 JSON 截断；旧部署里残留的 `AI_MAX_TOKENS` / `AI_TIMEOUT_MS` 已不再被代码读取，可按需删除。
+> 生产环境的 Netlify 异步任务会在 `Vercel` 分析函数上等待最多 300 秒；`AI_MAX_OUTPUT_TOKENS` 建议保持 24000，`AI_PROVIDER_TIMEOUT_MS` 建议 240000。V2 报告字段多，9000 tokens 可能把 JSON 截断；旧部署里残留的 `AI_MAX_TOKENS` / `AI_TIMEOUT_MS` 已不再被代码读取，可按需删除。
 
 ### 5.5 服务商兼容性提示
 
@@ -412,7 +412,7 @@ V2 实验室的额外边界：
 │  ├─ lib/              API 客户端、图像压缩、job 内存存储、report-media 内存预览、lab-image Canvas 裁切/调色、报告 sessionStorage、格式化
 │  └─ shared/           类型、八维规格、face-features 六区域常量、排名映射、演示报告、AI raw Zod schema、限制常量
 ├─ server/
-│  ├─ analyze.ts        无状态分析主流程（真实 / demo / 错误 / 一次重试）
+│  ├─ analyze.ts        无状态分析主流程（真实 / demo / 错误 / 最多两次重试）
 │  ├─ ai-provider.ts    OpenAI 兼容 Chat Completions 多模态调用与错误映射
 │  ├─ prompt.ts         独立体系声明、评分锚点、边界与输出结构提示词
 │  ├─ report-builder.ts 服务端计算总分、顺序与定位
@@ -449,7 +449,7 @@ pnpm build          # production build → dist/
 
 - 排名边界、段位与班级 / 校草阈值、总分 = 八项之和、八维与七类建议完整性、演示报告明确标记。
 - V2 数据结构：演示报告六区域评分 / 归一化框 / 可见性、三条氛围联想同时含明星与动漫、幽默 2–4 句且不含贬损词；真实模式的 `photoAnalyses` 按图片顺序规范化、逐张覆盖校验与失败重试、最终失败不回退演示、提示词安全边界。
-- 真实模式：鉴权头、模型名、多模态图片负载、可选资料注入、JSON mode 开关、拒答、结构非法重试一次、二次仍非法不回退演示、401、429、5xx、网络错误、超时、空响应。
+- 真实模式：鉴权头、模型名、多模态图片负载、可选资料注入、JSON mode 开关、拒答、结构非法自动重试、多次仍非法不回退演示、401、429、5xx、网络错误、超时、空响应。
 - HTTP：健康检查不泄露密钥、同源 / 白名单 CORS、预检、405 / 415 / 400 校验、照片总大小限制、真实模式失败不回退、限流与 `Retry-After`。
 - E2E：桌面端完整演示流程（上传 / 预览 / 删除 / 不填可选资料提交 / 8 维卡 / 7 类建议 / 筛选 / 两步清除）；真实模式 502 显示错误页并可返回修改照片、不出现演示横幅；真实报告丢失说明；V2 实验室（从报告 CTA 进入，点鼻子 hotspot 后出现 data:image 放大图与 6.5 分注解，四背景切换，三条氛围联想，四句轻吐槽，五官图鉴选择，一键美颜后生成 JPEG 并可下载，刷新后预览释放、文字报告仍可读且 sessionStorage 无图片）；真实模式上传后实验室显示用户自己照片；手机端实验室、菜单、上传、报告、行动方案、360px 窄屏、评估体系与隐私页无横向溢出。
 - 视觉走查：1440×1000、390×844、412×915 视口完成桌面与手机截图检查；V2 实验室的桌面与手机完整截图见 [`docs/screenshots/`](docs/screenshots/)。
@@ -468,7 +468,7 @@ pnpm build          # production build → dist/
 | 报“AI 服务拒绝了本次请求” | 模型名不支持图像输入、接口地址错误，或服务商不接受 `response_format`。先确认模型支持视觉；尝试 `AI_JSON_MODE=false` |
 | 报超时 | 模型太慢或网络不稳。当前 `AI_PROVIDER_TIMEOUT_MS` 默认 240 秒、Vercel 分析函数 `maxDuration: 300`；免费模型可能繁忙，可稍后重试或换更快的模型。若在 Netlify 入口约 2–3 分钟仍无结果，先看任务有没有创建（`POST /api/analyze` 返回 202）以及 Vercel Runtime Logs |
 | 任务返回 `AI_RATE_LIMITED` / “模型当前访问量过大” | 智谱免费视觉模型高峰期限流。当前在 `glm-4.6v-flash` 限流时会自动尝试 `glm-4.1v-thinking-flash`；仍失败则按提示稍后重试。频繁 429 时请等待一两分钟、检查免费额度，或改用付费模型 |
-| 报“报告结构不完整” | 模型未按 schema 返回且重试一次仍失败。可换更稳定的多模态模型；结构校验与报错是刻意设计，不会用假数据兜底 |
+| 报“报告结构不完整” | 模型未按 schema 返回且自动重试仍失败。可换更稳定的多模态模型；结构校验与报错是刻意设计，不会用假数据兜底。当前最多自动重试两次，`jsonrepair` 会先修复小语法瑕疵 |
 | GitHub Pages 前端调后端出现 CORS 错误 | Vercel 的 `ALLOWED_ORIGINS` 必须写 Pages 的**完整 origin**（`https://<用户名>.github.io`），不能带仓库路径或斜杠；`VITE_API_BASE_URL` 指向 Vercel 根域名；重新部署/重跑构建 |
 | 上传 HEIC 照片失败 | 浏览器端只支持 JPG / PNG / WEBP；iPhone 可在相册导出 JPG，或截图后上传。建议始终提供自然光、无滤镜、无美颜的单人照 |
 | 照片太多或太大 | 最多 4 张，单张原图 ≤ 15 MB；系统会自动压缩并限制总上传体积，仍超限时请减少张数或降低像素 |

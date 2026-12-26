@@ -5358,7 +5358,7 @@ function resolveAiConfig(env) {
 		apiKey,
 		baseUrl,
 		model: env.AI_MODEL?.trim() || "gpt-4.1-mini",
-		maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 16e3, 1e3, 32e3),
+		maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 24e3, 1e3, 32e3),
 		temperature: parseFloatInRange(env.AI_TEMPERATURE, .25, 0, 1),
 		jsonMode: env.AI_JSON_MODE !== "false",
 		timeoutMs: parsePositiveInt(env.AI_PROVIDER_TIMEOUT_MS, 24e4, 5e3, 285e3),
@@ -5455,29 +5455,31 @@ async function callVisionModel(messages, config, fetchImpl = fetch) {
 		throw new AnalysisError(502, "AI_INVALID_RESPONSE", "AI 服务返回了无法解析的响应，请稍后重试。", true);
 	}
 	const content = extractContent(payload).trim();
+	if (payload.choices?.[0]?.finish_reason && payload.choices[0].finish_reason !== "stop") console.log(`[ai-provider] finish_reason=${payload.choices[0].finish_reason}; contentChars=${content.length}`);
 	if (!content) throw new AnalysisError(502, "AI_EMPTY_RESPONSE", "AI 服务没有返回分析内容，请稍后重试。", true);
 	return content;
 }
 /** 从模型文本中提取 JSON。仅用于容错，不执行其中任何内容。 */
 function parseLooseJson(text) {
 	let cleaned = text.replace(/^\uFEFF/, "").trim();
-	const fenced = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+	const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
 	if (fenced) cleaned = fenced[1].trim();
-	try {
-		return JSON.parse(cleaned);
+	const candidates = [cleaned];
+	const start = cleaned.indexOf("{");
+	const end = cleaned.lastIndexOf("}");
+	if (start >= 0 && end > start) candidates.unshift(cleaned.slice(start, end + 1));
+	if (start < 0 || end <= start) throw new Error("No JSON object found in model response");
+	let lastError;
+	for (const candidate of candidates) try {
+		return JSON.parse(candidate);
 	} catch {
-		const start = cleaned.indexOf("{");
-		const end = cleaned.lastIndexOf("}");
-		if (start >= 0 && end > start) {
-			const candidate = cleaned.slice(start, end + 1);
-			try {
-				return JSON.parse(candidate);
-			} catch {
-				return JSON.parse(jsonrepair(candidate));
-			}
+		try {
+			return JSON.parse(jsonrepair(candidate));
+		} catch (error) {
+			lastError = error;
 		}
-		throw new Error("No JSON object found in model response");
 	}
+	throw lastError instanceof Error ? lastError : /* @__PURE__ */ new Error("No JSON object found in model response");
 }
 // server/prompt.ts
 const SYSTEM_PROMPT = [
@@ -5808,9 +5810,9 @@ async function runAnalysis(rawBody, options = {}) {
 	const analysisStartedAt = Date.now();
 	let lastAttemptDuration = 0;
 	let activeConfig = config;
-	for (let attempt = 0; attempt < 2; attempt += 1) {
+	for (let attempt = 0; attempt < 3; attempt += 1) {
 		const attemptStartedAt = Date.now();
-		const mayRetry = () => attempt === 0 && Date.now() - analysisStartedAt + lastAttemptDuration < 26e4;
+		const mayRetry = () => attempt < 2 && Date.now() - analysisStartedAt + lastAttemptDuration < 26e4;
 		let modelText;
 		try {
 			modelText = await callVisionModel(messages, activeConfig, fetchImpl);
@@ -5819,7 +5821,7 @@ async function runAnalysis(rawBody, options = {}) {
 		} catch (error) {
 			console.log(`[analyze] attempt ${attempt + 1} failed in ${Date.now() - attemptStartedAt}ms: ${error instanceof AnalysisError ? error.code : error instanceof Error ? error.name : "unknown"}`);
 			if (error instanceof AnalysisError) {
-				if (error.code === "AI_RATE_LIMITED" && attempt === 0 && activeConfig.model === "glm-4.6v-flash") {
+				if (error.code === "AI_RATE_LIMITED" && attempt < 2 && activeConfig.model === "glm-4.6v-flash") {
 					activeConfig = {
 						...activeConfig,
 						model: "glm-4.1v-thinking-flash",
@@ -5853,7 +5855,7 @@ async function runAnalysis(rawBody, options = {}) {
 				];
 				continue;
 			}
-			return errorResult(502, "AI_OUTPUT_INVALID", "AI 返回的报告格式不合法，已重试一次仍未成功。请稍后再试或更换多模态模型。", true);
+			return errorResult(502, "AI_OUTPUT_INVALID", "AI 返回的报告格式不合法，已重试仍未成功。请稍后再试或更换多模态模型。", true);
 		}
 		const validated = aiRawResponseSchema.safeParse(candidate);
 		if (!validated.success) {
@@ -5874,7 +5876,7 @@ async function runAnalysis(rawBody, options = {}) {
 				];
 				continue;
 			}
-			return errorResult(502, "AI_OUTPUT_INVALID", "AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。", true);
+			return errorResult(502, "AI_OUTPUT_INVALID", "AI 返回的报告结构不完整，已重试仍未成功。请稍后再试或更换多模态模型。", true);
 		}
 		const output = validated.data;
 		if (output.status === "refused") return errorResult(422, `AI_REFUSED_${output.code}`, REFUSAL_MESSAGES[output.code] ?? output.message ?? "这张照片暂时无法支持可靠的人像审美分析，请更换一张清晰的单人照片后重试。", false);
@@ -5896,7 +5898,7 @@ async function runAnalysis(rawBody, options = {}) {
 				];
 				continue;
 			}
-			return errorResult(502, "AI_OUTPUT_INVALID", "AI 没有为每张照片都返回完整区域评分，已重试一次仍未成功。请稍后再试。", true);
+			return errorResult(502, "AI_OUTPUT_INVALID", "AI 没有为每张照片都返回完整区域评分，已重试仍未成功。请稍后再试。", true);
 		}
 		let report;
 		try {

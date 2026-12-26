@@ -43,7 +43,7 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
     model: env.AI_MODEL?.trim() || 'gpt-4.1-mini',
     // V2 的完整 JSON 很长；9000 tokens 会把合法 JSON 截断成非法文本，模型随后修复也仍然截断。
     // 新变量名避免沿用旧的 9000 部署值；AI_MAX_TOKENS 已废弃，不再读取。
-    maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 16_000, 1000, 32_000),
+    maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 24_000, 1000, 32_000),
     temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
     jsonMode: env.AI_JSON_MODE !== 'false',
     // Vercel Fluid Compute（Hobby 到 2026 年已支持最长 300 秒）允许函数等待更久。
@@ -60,6 +60,7 @@ function completionsUrl(baseUrl: string): string {
 
 interface ProviderResponse {
   choices?: Array<{
+    finish_reason?: string | null;
     message?: {
       content?: unknown;
     };
@@ -216,6 +217,9 @@ export async function callVisionModel(
   }
 
   const content = extractContent(payload).trim();
+  if (payload.choices?.[0]?.finish_reason && payload.choices[0].finish_reason !== 'stop') {
+    console.log(`[ai-provider] finish_reason=${payload.choices[0].finish_reason}; contentChars=${content.length}`);
+  }
   if (!content) {
     throw new AnalysisError(502, 'AI_EMPTY_RESPONSE', 'AI 服务没有返回分析内容，请稍后重试。', true);
   }
@@ -225,24 +229,28 @@ export async function callVisionModel(
 /** 从模型文本中提取 JSON。仅用于容错，不执行其中任何内容。 */
 export function parseLooseJson(text: string): unknown {
   let cleaned = text.replace(/^\uFEFF/, '').trim();
-  const fenced = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenced) cleaned = fenced[1].trim();
 
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    const start = cleaned.indexOf('{');
-    const end = cleaned.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      const candidate = cleaned.slice(start, end + 1);
+  const candidates = [cleaned];
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start >= 0 && end > start) candidates.unshift(cleaned.slice(start, end + 1));
+  if (start < 0 || end <= start) throw new Error('No JSON object found in model response');
+
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // 模型偶尔会输出尾随逗号、未转义引号 / 换行或类似的小语法瑕疵。
+      // jsonrepair 只做语法修复，不执行任何内容；修复后仍交给 Zod 严格校验。
       try {
-        return JSON.parse(candidate);
-      } catch {
-        // 模型偶尔会输出尾随逗号、未转义引号 / 换行或类似的小语法瑕疵。
-        // jsonrepair 只做语法修复，不执行任何内容；修复后仍交给 Zod 严格校验。
         return JSON.parse(jsonrepair(candidate));
+      } catch (error) {
+        lastError = error;
       }
     }
-    throw new Error('No JSON object found in model response');
   }
+  throw lastError instanceof Error ? lastError : new Error('No JSON object found in model response');
 }

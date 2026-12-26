@@ -147,7 +147,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.stream).toBe(false);
     expect(body.temperature).toBe(0.25);
-    expect(body.max_tokens).toBe(16000);
+    expect(body.max_tokens).toBe(24000);
     expect(body.thinking).toBeUndefined();
 
     expect(body.messages[0].role).toBe('system');
@@ -281,7 +281,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(result.body.report.photoAnalyses).toHaveLength(2);
   });
 
-  it('rejects per-photo coverage gaps after the single retry without falling back to demo data', async () => {
+  it('rejects per-photo coverage gaps after retries without falling back to demo data', async () => {
     const fetchImpl = vi.fn(async () => modelReply(okAiPayload(1)));
     const result = await runAnalysis(makeRequest(2), {
       env: AI_ENV,
@@ -293,10 +293,10 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(result.body.error.code).toBe('AI_OUTPUT_INVALID');
     expect(result.body.error.message).toContain('每张照片');
     expect(result.body.error.retryable).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
-  it('returns an explicit retryable error after two invalid outputs instead of falling back to demo data', async () => {
+  it('returns an explicit retryable error after repeated invalid outputs instead of falling back to demo data', async () => {
     const badText = jsonResponse({ choices: [{ message: { content: 'not json at all' } }] });
     const fetchImpl = vi.fn(async () => badText.clone());
     const result = await runAnalysis(makeRequest(), {
@@ -308,7 +308,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     if (result.body.ok) throw new Error('expected failure');
     expect(result.body.error.code).toBe('AI_OUTPUT_INVALID');
     expect(result.body.error.retryable).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
   it('accepts a fenced JSON response as a tolerated formatting variation', async () => {
