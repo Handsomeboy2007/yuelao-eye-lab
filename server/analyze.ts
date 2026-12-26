@@ -42,6 +42,24 @@ function correctionFor(reason: string): string {
   return `上一次输出未通过结构校验：${reason.slice(0, 500)}。${CORRECTION_SUFFIX}`;
 }
 
+/** 容忍模型把 V2 三项误放到 analysis 外层：在本地结构校验前移回 analysis。 */
+function normalizeCandidateShape(candidate: unknown): unknown {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return candidate;
+  const record = candidate as Record<string, unknown>;
+  if (record.status !== 'ok' || !record.analysis || typeof record.analysis !== 'object' || Array.isArray(record.analysis)) {
+    return candidate;
+  }
+  const analysis = { ...(record.analysis as Record<string, unknown>) };
+  let moved = false;
+  for (const key of ['photoAnalyses', 'vibeMatches', 'humor'] as const) {
+    if (!(key in analysis) && key in record) {
+      analysis[key] = record[key];
+      moved = true;
+    }
+  }
+  return moved ? { ...record, analysis } : candidate;
+}
+
 /**
  * 无状态分析入口：
  * - 未配置 AI_API_KEY：返回明确标记为 demo 的虚构示例；
@@ -101,7 +119,7 @@ export async function runAnalysis(
 
     let candidate: unknown;
     try {
-      candidate = parseLooseJson(modelText);
+      candidate = normalizeCandidateShape(parseLooseJson(modelText));
     } catch {
       lastReason = '响应不是合法 JSON';
       console.log(`[analyze] attempt ${attempt + 1} invalid JSON; mayRetry=${mayRetry()}`);

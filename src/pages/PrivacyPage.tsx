@@ -38,12 +38,12 @@ export default function PrivacyPage() {
               <span className="text-gold-light">然后就走。</span>
             </h1>
             <p className="max-w-md text-[14px] leading-8 text-paper/55 lg:col-span-5">
-              默认不保存照片，不写入数据库，不用于模型训练，不要求注册或提供真实姓名。下面是我们实际采用的数据处理方式。
+              默认不长期保存照片：异步分析用的临时数据在读取后立即删除，不写入永久数据库，不用于模型训练，不要求注册或提供真实姓名。下面是我们实际采用的数据处理方式。
             </p>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[9px] uppercase tracking-[0.15em] text-gold-light/50">
             <span>No account</span>
-            <span>No photo storage</span>
+            <span>Temporary handoff only</span>
             <span>No training</span>
             <span>Session-only report</span>
           </div>
@@ -121,11 +121,11 @@ export default function PrivacyPage() {
                   <div className="prose-cn mt-4">
                     <p>
                       <strong className="font-medium text-ink">真实 AI 模式</strong>
-                      ：照片经 HTTPS 以 JSON 请求发送到本站的 /api/analyze 服务端函数；服务端在内存中校验格式后，将其作为 data URL 转发给你在环境变量中配置的多模态 AI 模型提供商，并把模型返回的文本整理为报告。
+                      ：照片经 HTTPS 以 JSON 请求发送到本站的 /api/analyze 服务端函数；服务端校验格式后，将其作为 data URL 转发给你在环境变量中配置的多模态 AI 模型提供商，并把模型返回的文本整理为报告。为避免网关在 30 秒处中断长报告，生产入口会把压缩后的照片请求短暂写入托管平台的临时对象存储（Netlify Blobs），交给后台分析函数读取后立即删除。
                     </p>
                     <p>
-                      <strong className="font-medium text-ink">本站代码不写入数据库或文件</strong>
-                      ：不把照片保存到磁盘、对象存储或日志，不将照片用于训练模型，也不用于人脸识别、身份比对或构建人脸库。服务端只在单次请求的内存中短暂持有它，请求结束即释放。颜值实验室的“氛围联想”只是模型输出的风格文字，不是人脸识别或生物特征比对，指数不代表真实相似度。
+                      <strong className="font-medium text-ink">不长期保存、不训练、不做人脸识别</strong>
+                      ：不把照片写入永久数据库、长期文件或访问日志，不将照片用于训练模型，也不用于人脸识别、身份比对或构建人脸库。后台函数拿到临时请求后立即从 Netlify Blobs 删除它；分析报告结果只用于一次轮询领取，领取后立即删除。颜值实验室的“氛围联想”只是模型输出的风格文字，不是人脸识别或生物特征比对，指数不代表真实相似度。
                     </p>
                     <p>
                       <strong className="font-medium text-ink">演示模式</strong>
@@ -154,6 +154,10 @@ export default function PrivacyPage() {
                       ：只写入当前标签页的 sessionStorage。它不包含照片、不包含 data URL，也不写入服务器。关闭标签页或点击“清除本机数据”后即删除；刷新页面后仍可在同一标签页继续查看。
                     </p>
                     <p>
+                      <strong className="font-medium text-ink">异步分析的临时交接记录</strong>
+                      ：生产环境在 Netlify 的临时对象存储中保存两类短生命周期数据：已压缩的照片请求（后台函数读取后立即删除）和等待轮询的报告结果（浏览器领取后立即删除）。任务记录带 30 分钟有效期；超过有效期后不再提供读取。它们不会进入永久数据库、分析日志或训练集。
+                    </p>
+                    <p>
                       <strong className="font-medium text-ink">离线缓存（PWA）</strong>
                       ：生产环境会注册 service worker，只缓存静态页面、样式、脚本与图标，以便添加到手机主屏幕后离线打开外壳。它明确跳过 /api/ 请求，不缓存照片或分析报告。
                     </p>
@@ -174,7 +178,7 @@ export default function PrivacyPage() {
                     </p>
                     <p>
                       <strong className="font-medium text-ink">托管平台</strong>
-                      ：Vercel 负责运行 /api 函数，GitHub Pages 只提供静态文件。它们可能记录标准访问与错误日志。纯静态 GitHub Pages 没有本站的后端，因此只能运行演示模式；若要在 Pages 上使用真实 AI，需要把 VITE_API_BASE_URL 指向你自行部署的后端，并把 Pages origin 加入服务端的 ALLOWED_ORIGINS。
+                      ：Netlify 负责公开静态入口、异步任务调度与临时对象存储（Netlify Blobs），Vercel 运行持有 AI 密钥的分析后端，GitHub Pages 只提供静态演示模式，智谱等模型提供商按自身政策处理请求。它们可能记录标准访问与错误日志。若要在 Pages 上使用真实 AI，需要把 VITE_API_BASE_URL 指向你自行部署的后端，并把 Pages origin 加入服务端的 ALLOWED_ORIGINS。
                     </p>
                     <p>本站没有接入广告网络、用户画像、第三方分析 SDK 或对外出售数据的业务。</p>
                   </div>
@@ -193,7 +197,7 @@ export default function PrivacyPage() {
                       '在照片卡片右上角或预览弹窗中删除任意照片；离开上传页即释放全部预览。',
                       '在报告页、行动方案页、颜值实验室、隐私页或页脚点击“清除本机数据”（需二次确认），删除 sessionStorage 中的报告并释放待分析照片与实验室内存预览。',
                       '关闭标签页或退出无痕窗口，当前标签页内存与 sessionStorage 会被清除。',
-                      '因为服务端不存储照片与报告，所以没有服务端副本可供检索或删除；第三方模型提供商的记录需按其政策另行行使权利。',
+                      '服务端不长期保存照片与报告；异步任务数据会在读取后立即删除，记录带 30 分钟有效期。第三方模型提供商的记录需按其政策另行行使权利。',
                     ].map((item, index) => (
                       <li key={item} className="flex gap-3 text-[13px] leading-7 text-ash-dark">
                         <span className="mt-0.5 shrink-0 font-mono text-[9px] text-gold-deep/65">

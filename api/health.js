@@ -4060,7 +4060,10 @@ function resolveAiConfig(env) {
 	"【V2 追加字段结构示例（必须同时出现在 A 的 analysis 对象内；上面的示例只演示旧字段，不得省略以下三项）】",
 	"{\"photoAnalyses\":[{\"photoIndex\":0,\"summary\":\"...\",\"features\":[{\"key\":\"eyes\",\"score\":7.2,\"visibility\":\"clear\",\"note\":\"...\",\"box\":{\"x\":0.30,\"y\":0.37,\"width\":0.40,\"height\":0.12}},{\"key\":\"brows\",\"score\":7.0,\"visibility\":\"clear\",\"note\":\"...\",\"box\":{\"x\":0.30,\"y\":0.33,\"width\":0.40,\"height\":0.07}},{\"key\":\"nose\",\"score\":6.8,\"visibility\":\"clear\",\"note\":\"...\",\"box\":{\"x\":0.43,\"y\":0.44,\"width\":0.14,\"height\":0.14}},{\"key\":\"mouth\",\"score\":7.0,\"visibility\":\"clear\",\"note\":\"...\",\"box\":{\"x\":0.39,\"y\":0.59,\"width\":0.22,\"height\":0.09}},{\"key\":\"jaw\",\"score\":6.8,\"visibility\":\"partial\",\"note\":\"...\",\"box\":{\"x\":0.27,\"y\":0.58,\"width\":0.46,\"height\":0.21}},{\"key\":\"skin\",\"score\":7.4,\"visibility\":\"clear\",\"note\":\"...\",\"box\":{\"x\":0.30,\"y\":0.48,\"width\":0.12,\"height\":0.09}}]}],\"vibeMatches\":[{\"name\":\"...\",\"kind\":\"celebrity\",\"match\":64,\"reason\":\"...\"},{\"name\":\"...\",\"kind\":\"anime\",\"match\":57,\"reason\":\"...\"},{\"name\":\"...\",\"kind\":\"celebrity\",\"match\":41,\"reason\":\"...\"}],\"humor\":{\"headline\":\"...\",\"lines\":[\"...\",\"...\"]}}",
 	"",
-	"注意：schema 中示例的数字只是格式演示，不代表任何真实判断；所有文字请用简体中文，直接、具体，避免空话套话和营销语气。"
+	"注意：schema 中示例的数字只是格式演示，不代表任何真实判断；所有文字请用简体中文，直接、具体，避免空话套话和营销语气。",
+	"",
+	"【结构纪律】photoAnalyses、vibeMatches、humor 必须位于 analysis 对象内，与 dimensions 同级，不能放到最外层。必须同时输出旧字段与这三项 V2 字段；不得因为示例分成两段而省略任一部分。",
+	"【长度纪律】你只有一次生成机会，请在保持内容具体的前提下精炼：dimensions 每项的 reason 用 1–2 句，strengths/weaknesses 各 1 条；整体 strengths、weaknesses、socialAdvantages 各 2–3 条；style.hair 与 style.wardrobe 的 recommended、avoid 各 2 条；priorities 3 条；advice 七个分类各 1 条，每类 how 2 条；limitations 2 条；photoAnalyses 每张每个区域的 note 用 1 句；humor.lines 2 条。不要重复同一观察，务必闭合完整 JSON。"
 ].join("\n");
 objectType({
 	images: arrayType(objectType({
