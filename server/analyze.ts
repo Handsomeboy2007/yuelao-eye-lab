@@ -93,6 +93,7 @@ export async function runAnalysis(
   let lastReason = '';
   const analysisStartedAt = Date.now();
   let lastAttemptDuration = 0;
+  let activeConfig = config;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const attemptStartedAt = Date.now();
@@ -100,7 +101,7 @@ export async function runAnalysis(
       attempt === 0 && Date.now() - analysisStartedAt + lastAttemptDuration < 260_000;
     let modelText: string;
     try {
-      modelText = await callVisionModel(messages, config, fetchImpl);
+      modelText = await callVisionModel(messages, activeConfig, fetchImpl);
       lastAttemptDuration = Date.now() - attemptStartedAt;
       console.log(
         `[analyze] attempt ${attempt + 1} model responded in ${lastAttemptDuration}ms, chars=${modelText.length}`,
@@ -112,6 +113,20 @@ export async function runAnalysis(
         }`,
       );
       if (error instanceof AnalysisError) {
+        if (
+          error.code === 'AI_RATE_LIMITED' &&
+          attempt === 0 &&
+          activeConfig.model === 'glm-4.6v-flash'
+        ) {
+          activeConfig = {
+            ...activeConfig,
+            model: 'glm-4.1v-thinking-flash',
+            thinkingMode: 'default',
+            maxTokens: Math.min(activeConfig.maxTokens, 16_000),
+          };
+          console.log('[analyze] primary model rate-limited; falling back to glm-4.1v-thinking-flash');
+          continue;
+        }
         return errorResult(error.status, error.code, error.message, error.retryable);
       }
       return errorResult(502, 'AI_UNKNOWN_ERROR', 'AI 服务调用失败，请稍后重试。', true);
@@ -198,7 +213,7 @@ export async function runAnalysis(
     let report: AnalysisReport;
     try {
       report = buildReportFromAi(output.analysis, {
-        model: config.model,
+        model: activeConfig.model,
         request,
         now: now(),
         id: options.idFactory ? options.idFactory() : undefined,
