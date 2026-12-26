@@ -5037,11 +5037,18 @@ async function runAnalysis(rawBody, options = {}) {
 	};
 	let messages = buildMessages(request);
 	let lastReason = "";
+	const analysisStartedAt = Date.now();
+	let lastAttemptDuration = 0;
 	for (let attempt = 0; attempt < 2; attempt += 1) {
+		const attemptStartedAt = Date.now();
+		const mayRetry = () => attempt === 0 && Date.now() - analysisStartedAt + lastAttemptDuration < 26e4;
 		let modelText;
 		try {
 			modelText = await callVisionModel(messages, config, fetchImpl);
+			lastAttemptDuration = Date.now() - attemptStartedAt;
+			console.log(`[analyze] attempt ${attempt + 1} model responded in ${lastAttemptDuration}ms, chars=${modelText.length}`);
 		} catch (error) {
+			console.log(`[analyze] attempt ${attempt + 1} failed in ${Date.now() - attemptStartedAt}ms: ${error instanceof AnalysisError ? error.code : error instanceof Error ? error.name : "unknown"}`);
 			if (error instanceof AnalysisError) return errorResult(error.status, error.code, error.message, error.retryable);
 			return errorResult(502, "AI_UNKNOWN_ERROR", "AI 服务调用失败，请稍后重试。", true);
 		}
@@ -5050,7 +5057,8 @@ async function runAnalysis(rawBody, options = {}) {
 			candidate = parseLooseJson(modelText);
 		} catch {
 			lastReason = "响应不是合法 JSON";
-			if (attempt === 0) {
+			console.log(`[analyze] attempt ${attempt + 1} invalid JSON; mayRetry=${mayRetry()}`);
+			if (mayRetry()) {
 				messages = [
 					...messages,
 					{
@@ -5069,7 +5077,8 @@ async function runAnalysis(rawBody, options = {}) {
 		const validated = aiRawResponseSchema.safeParse(candidate);
 		if (!validated.success) {
 			lastReason = validated.error.issues.slice(0, 4).map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`).join("；");
-			if (attempt === 0) {
+			console.log(`[analyze] attempt ${attempt + 1} schema invalid: ${validated.error.issues.slice(0, 3).map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`).join("；")}; mayRetry=${mayRetry()}`);
+			if (mayRetry()) {
 				messages = [
 					...messages,
 					{
@@ -5090,7 +5099,8 @@ async function runAnalysis(rawBody, options = {}) {
 		const coverageIssue = describePhotoAnalysisCoverage(output.analysis, request.images.length);
 		if (coverageIssue) {
 			lastReason = coverageIssue;
-			if (attempt === 0) {
+			console.log(`[analyze] attempt ${attempt + 1} coverage invalid: ${coverageIssue}; mayRetry=${mayRetry()}`);
+			if (mayRetry()) {
 				messages = [
 					...messages,
 					{

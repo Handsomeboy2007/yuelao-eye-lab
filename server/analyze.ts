@@ -73,12 +73,26 @@ export async function runAnalysis(
 
   let messages: ChatMessage[] = buildMessages(request);
   let lastReason = '';
+  const analysisStartedAt = Date.now();
+  let lastAttemptDuration = 0;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const attemptStartedAt = Date.now();
+    const mayRetry = () =>
+      attempt === 0 && Date.now() - analysisStartedAt + lastAttemptDuration < 260_000;
     let modelText: string;
     try {
       modelText = await callVisionModel(messages, config, fetchImpl);
+      lastAttemptDuration = Date.now() - attemptStartedAt;
+      console.log(
+        `[analyze] attempt ${attempt + 1} model responded in ${lastAttemptDuration}ms, chars=${modelText.length}`,
+      );
     } catch (error) {
+      console.log(
+        `[analyze] attempt ${attempt + 1} failed in ${Date.now() - attemptStartedAt}ms: ${
+          error instanceof AnalysisError ? error.code : error instanceof Error ? error.name : 'unknown'
+        }`,
+      );
       if (error instanceof AnalysisError) {
         return errorResult(error.status, error.code, error.message, error.retryable);
       }
@@ -90,7 +104,8 @@ export async function runAnalysis(
       candidate = parseLooseJson(modelText);
     } catch {
       lastReason = '响应不是合法 JSON';
-      if (attempt === 0) {
+      console.log(`[analyze] attempt ${attempt + 1} invalid JSON; mayRetry=${mayRetry()}`);
+      if (mayRetry()) {
         messages = [
           ...messages,
           { role: 'assistant', content: modelText.slice(0, 14_000) },
@@ -112,7 +127,13 @@ export async function runAnalysis(
         .slice(0, 4)
         .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
         .join('；');
-      if (attempt === 0) {
+      console.log(
+        `[analyze] attempt ${attempt + 1} schema invalid: ${validated.error.issues
+          .slice(0, 3)
+          .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+          .join('；')}; mayRetry=${mayRetry()}`,
+      );
+      if (mayRetry()) {
         messages = [
           ...messages,
           { role: 'assistant', content: modelText.slice(0, 14_000) },
@@ -141,7 +162,8 @@ export async function runAnalysis(
     const coverageIssue = describePhotoAnalysisCoverage(output.analysis, request.images.length);
     if (coverageIssue) {
       lastReason = coverageIssue;
-      if (attempt === 0) {
+      console.log(`[analyze] attempt ${attempt + 1} coverage invalid: ${coverageIssue}; mayRetry=${mayRetry()}`);
+      if (mayRetry()) {
         messages = [
           ...messages,
           { role: 'assistant', content: modelText.slice(0, 14_000) },
