@@ -40,7 +40,9 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
     apiKey,
     baseUrl,
     model: env.AI_MODEL?.trim() || 'gpt-4.1-mini',
-    maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 9000, 1000, 16000),
+    // V2 的完整 JSON 很长；9000 tokens 会把合法 JSON 截断成非法文本，模型随后修复也仍然截断。
+    // 新变量名避免沿用旧的 9000 部署值；AI_MAX_TOKENS 已废弃，不再读取。
+    maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 16_000, 1000, 32_000),
     temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
     jsonMode: env.AI_JSON_MODE !== 'false',
     // Vercel Fluid Compute（Hobby 到 2026 年已支持最长 300 秒）允许函数等待更久。

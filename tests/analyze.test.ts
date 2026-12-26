@@ -147,7 +147,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.stream).toBe(false);
     expect(body.temperature).toBe(0.25);
-    expect(body.max_tokens).toBe(9000);
+    expect(body.max_tokens).toBe(16000);
     expect(body.thinking).toBeUndefined();
 
     expect(body.messages[0].role).toBe('system');
@@ -179,7 +179,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     request.profile = { gender: 'male', ageBand: '25-30', heightCm: 178, focus: ['skin'] };
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => modelReply(okAiPayload()));
     const result = await runAnalysis(request, {
-      env: { ...AI_ENV, AI_JSON_MODE: 'false', AI_TEMPERATURE: '0.4', AI_MAX_TOKENS: '4321' },
+      env: { ...AI_ENV, AI_JSON_MODE: 'false', AI_TEMPERATURE: '0.4', AI_MAX_OUTPUT_TOKENS: '4321' },
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(result.status).toBe(200);

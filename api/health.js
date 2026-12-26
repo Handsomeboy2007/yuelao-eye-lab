@@ -3985,7 +3985,7 @@ function resolveAiConfig(env) {
 		apiKey,
 		baseUrl,
 		model: env.AI_MODEL?.trim() || "gpt-4.1-mini",
-		maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 9e3, 1e3, 16e3),
+		maxTokens: parsePositiveInt(env.AI_MAX_OUTPUT_TOKENS, 16e3, 1e3, 32e3),
 		temperature: parseFloatInRange(env.AI_TEMPERATURE, .25, 0, 1),
 		jsonMode: env.AI_JSON_MODE !== "false",
 		timeoutMs: parsePositiveInt(env.AI_PROVIDER_TIMEOUT_MS, 24e4, 5e3, 285e3),
