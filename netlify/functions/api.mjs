@@ -14,6 +14,7 @@ const MAX_BODY_BYTES = 4_600_000;
 const JOB_ID_PATTERN = /^[0-9a-f-]{20,64}$/i;
 
 const jobKey = (id) => `jobs/${id}`;
+const requestKey = (id) => `requests/${id}`;
 const getJobs = () => getStore({ name: STORE_NAME, consistency: 'strong' });
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -67,7 +68,12 @@ async function handleAnalyze(request) {
   const createdAt = Date.now();
   const store = getJobs();
   try {
-    await store.setJSON(jobKey(jobId), { status: 'pending', createdAt });
+    // 后台函数走的是异步调用通道，入参上限约 256 KB；因此把可能达到数 MB 的
+    // 照片请求体暂存在 Blobs，只把任务编号传给后台函数。后台函数读取后会立即删除请求体。
+    await Promise.all([
+      store.setJSON(jobKey(jobId), { status: 'pending', createdAt }),
+      store.set(requestKey(jobId), new TextDecoder().decode(body)),
+    ]);
   } catch (error) {
     console.error('[analyze] failed to create job', error instanceof Error ? error.message : 'unknown');
     return failure(503, 'JOB_STORAGE_UNAVAILABLE', '无法创建分析任务，请稍后重试。', true);
@@ -82,7 +88,6 @@ async function handleAnalyze(request) {
         accept: 'application/json',
         'x-yuelao-job-id': jobId,
       },
-      body,
       signal: AbortSignal.timeout(15_000),
     });
     if (!trigger.ok) {
@@ -91,11 +96,14 @@ async function handleAnalyze(request) {
   } catch (error) {
     console.error('[analyze] failed to trigger background worker', error instanceof Error ? error.message : 'unknown');
     try {
-      await store.setJSON(jobKey(jobId), {
-        status: 'error',
-        createdAt,
-        error: { code: 'JOB_START_FAILED', message: '分析任务启动失败，请稍后重试。', retryable: true },
-      });
+      await Promise.all([
+        store.setJSON(jobKey(jobId), {
+          status: 'error',
+          createdAt,
+          error: { code: 'JOB_START_FAILED', message: '分析任务启动失败，请稍后重试。', retryable: true },
+        }),
+        store.delete(requestKey(jobId)),
+      ]);
     } catch {
       // 保留 pending 状态，让前端轮询超时并提示重试。
     }

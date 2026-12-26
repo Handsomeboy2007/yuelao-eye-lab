@@ -7,6 +7,7 @@ import { getStore } from '@netlify/blobs';
 const TARGET_ORIGIN = 'https://yuelao-eye-lab.vercel.app';
 const STORE_NAME = 'yuelao-analysis-jobs';
 const jobKey = (id) => `jobs/${id}`;
+const requestKey = (id) => `requests/${id}`;
 
 function normalizeError(payload) {
   const error = payload && typeof payload === 'object' ? payload.error : null;
@@ -31,7 +32,21 @@ export default async (request) => {
   let result;
 
   try {
-    const body = await request.text();
+    const body = await store.get(requestKey(jobId), { type: 'text', consistency: 'strong' });
+    if (typeof body !== 'string' || body.length === 0) {
+      await store.setJSON(key, {
+        status: 'error',
+        createdAt: Date.now(),
+        error: { code: 'JOB_EXPIRED', message: '分析任务已过期，请重新上传照片。', retryable: true },
+      });
+      return new Response('', { status: 202 });
+    }
+    // 图片不出现在长期存储里：后台函数拿到请求后立即删除这份临时输入。
+    try {
+      await store.delete(requestKey(jobId));
+    } catch {
+      // 即使删除失败，结果读取和 TTL 仍会继续阻止旧任务被使用。
+    }
     const response = await fetch(`${TARGET_ORIGIN}/api/analyze`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
