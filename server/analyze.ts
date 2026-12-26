@@ -149,9 +149,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        `AI 返回的报告格式不合法，已重试一次仍未成功。请稍后再试。[diagnostic len=${modelText.length}] ${modelText
-          .replace(/\s+/g, ' ')
-          .slice(0, 180)} … ${modelText.replace(/\s+/g, ' ').slice(-180)}`,
+        'AI 返回的报告格式不合法，已重试一次仍未成功。请稍后再试或更换多模态模型。',
         true,
       );
     }
@@ -177,7 +175,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        `AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。${issueSummary}`,
+        'AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。',
         true,
       );
     }

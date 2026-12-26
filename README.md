@@ -11,6 +11,7 @@
 > **独立体系声明**：本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不是月老鳌烨官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
 
 **在线体验（GitHub Pages · 透明演示模式）**：<https://handsomeboy2007.github.io/yuelao-eye-lab/>  
+**真实 AI 线上入口（Netlify · 可访问中国大陆）**：<https://yuelao-eye-lab.netlify.app/>  
 代码仓库：<https://github.com/Handsomeboy2007/yuelao-eye-lab>
 
 ![首页预览](docs/screenshots/home-desktop.png)
@@ -51,16 +52,17 @@
 | 项目 | 状态 | 说明 |
 | --- | --- | --- |
 | 首页、上传、预览、删除、可选资料、分析等待页、报告 A–J、行动方案、颜值实验室、评估体系、隐私说明 | ✅ 已实现并实测 | 桌面 1440px 与手机 390 / 412 / 360px 视口均完成走查，无横向溢出、无控制台报错 |
-| V2 颜值实验室 | ✅ 已实现、已上线并实测 | 示例插画演示与真实模式上传照片均已用 Playwright 走通：点击鼻子 hotspot 出局部放大 data URL 与评分注解；4 个背景切换；3 条氛围联想；轻吐槽；一键美颜导出 JPEG；五类五官自测。无真实 AI 密钥，因此未做真实服务商的多模态实调；真实模式照片在页面刷新后只留在内存的预览会释放 |
+| V2 颜值实验室 | ✅ 已实现、已上线并实测 | 示例插画演示与真实模式上传照片均已用 Playwright 走通：点击鼻子 hotspot 出局部放大 data URL 与评分注解；4 个背景切换；3 条氛围联想；轻吐槽；一键美颜导出 JPEG；五类五官自测。真实 AI 报告也已输出 1 张照片的 photoAnalyses × 6 个区域、3 条 vibeMatches 与 humor；真实模式照片在页面刷新后只留在内存的预览会释放 |
 | 多图上传与本机压缩 | ✅ 已实现并实测 | JPG / PNG / WEBP，最多 4 张，单张原图 ≤ 15 MB；浏览器内重编码为 JPEG 并按总大小自适应二次压缩 |
 | 演示模式 | ✅ 已实现并实测 | 无密钥或纯静态托管时全程明示“演示模式”；报告为固定虚构示例，不分析照片、不发送给模型 |
-| 真实多模态 AI 适配器 | ✅ 已实现，⚠️ 未做真实服务商实调 | 当前开发环境没有可用的 AI API 密钥。已用 **模拟的 OpenAI 兼容视觉接口**验证请求、鉴权头、图片输入、严格 JSON 校验、重试、拒答、超时、错误映射与不回退演示逻辑。填入真实密钥后需按你的服务商做一次实调 |
-| 服务端密钥与隐私 | ✅ 已实现 | 密钥只在服务端环境变量；照片不写数据库、不写文件、不用于训练；报告只存 `sessionStorage`；提供两步确认的“清除本机数据” |
+| 真实多模态 AI 适配器 | ✅ 已真实实调 | 通过智谱免费 **GLM-4.6V-Flash** 成功分析一张真实公开人物肖像（NASA 公有领域照片），得到 68.5 分真实报告：8 维评分、7 类建议、1 张照片 × 6 个五官区域、3 条氛围联想、2 句轻吐槽。免费模型生成一份完整 V2 报告约需 2–3 分钟，繁忙时会 429；已加自动重试 / 备用免费模型降级。 |
+| 服务端密钥与隐私 | ✅ 已实现 | 密钥只在 Vercel 服务端环境变量；Netlify 侧不读取密钥；照片请求与结果仅经过 Netlify Blobs 短期交接（读取后立即删除、任务记录 30 分钟有效期），不写入永久数据库、不用于训练；报告只存 `sessionStorage`；提供两步确认的“清除本机数据” |
 | 真实模式限流 / CORS | ✅ 已实现并测试 | 单实例内存 IP 限流（默认 10 分钟 6 次，可用环境变量调整）；精确来源白名单；**Serverless 多实例之间不共享计数**，公开运营建议再加网关层限流 |
 | GitHub Pages 工作流 | ✅ 已发布并验证 | 线上地址：<https://handsomeboy2007.github.io/yuelao-eye-lab/>（纯静态演示模式）。首页、上传、示例报告 8 维卡、示例行动方案 7 条建议均已用无头浏览器在线走通；manifest 与 service worker 正常注册，390px 手机视口无横向溢出 |
-| Vercel 全栈部署 | ✅ 已配置，⚠️ 未实际发布 | `vercel.json`、`api/*.ts` 就绪；导入仓库并填环境变量即可；无需更改代码 |
+| Vercel 全栈部署 | ✅ 已部署并构建成功，⚠️ 中国大陆直连超时 | `vercel.json`、自包含的 `api/*.js` 与智谱环境变量已就绪；`*.vercel.app` 在中国大陆被 DNS 污染 / 阻断，真实入口使用 Netlify（见 6.1） |
+| Netlify 正式入口 | ✅ 已上线、公开可访问、实测真实 AI | <https://yuelao-eye-lab.netlify.app/>；静态前端 + `netlify/functions/api.mjs` + 后台 `analyze-worker.mjs` + Netlify Blobs；`/api/health` 返回 `{"ok":true,"mode":"ai","model":"glm-4.6v-flash"}`；真实肖像 API 级分析已完成 |
 | PWA / 添加到主屏幕 | ✅ 已构建验证，⚠️ 未做真机安装 | 生产构建下 service worker（缓存版本 v4）注册成功，预缓存完整静态外壳（含 V2 实验室 chunk 与示例插画）、0 项 API；断网后可打开首页、示例报告、示例行动方案与示例实验室。未在真实 iPhone / Android 设备上走安装界面，界面入口按第 8 节操作 |
-| 自动化测试 | ✅ 全部通过 | 49 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
+| 自动化测试 | ✅ 全部通过 | 50 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
 
 > 本 MVP **没有**用假数据冒充真实 AI。未配置 `AI_API_KEY` 时 `/api/health` 返回 `mode: "demo"`，上传页显示“演示模式”，分析页不做扫描动画而是显示“未进行图像分析”，报告与行动方案顶部持续显示“演示模式 · 以下为虚构示例”。
 
@@ -99,7 +101,7 @@ pnpm dev          # 本地开发（含 /api 本地适配）
 pnpm build        # 类型检查 + 生产构建到 dist/
 pnpm preview      # 预览生产构建：http://127.0.0.1:4173
 pnpm typecheck    # TypeScript 检查
-pnpm test         # Vitest：49 个单元 / HTTP 集成测试
+pnpm test         # Vitest：50 个单元 / HTTP 集成测试
 pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 ```
 
@@ -464,7 +466,8 @@ pnpm build          # production build → dist/
 | 部署后一直显示“演示模式” | 没有配置 `AI_API_KEY`；Vercel 填了变量但没有 Redeploy；修改 `.env.local` 后没重启 `pnpm dev`；GitHub Pages 纯静态没有后端 |
 | 上传页显示“真实 AI”，提交后报鉴权失败 | 服务端 `AI_API_KEY` 错误、过期或没有该模型权限；查看 Vercel Function 日志（不要公开分享日志中的敏感信息） |
 | 报“AI 服务拒绝了本次请求” | 模型名不支持图像输入、接口地址错误，或服务商不接受 `response_format`。先确认模型支持视觉；尝试 `AI_JSON_MODE=false` |
-| 报超时 | 模型太慢或网络不稳。换更快的视觉模型、减小 `AI_MAX_TOKENS`，或确认 Vercel 函数时长配置；服务端超时不要超过 58 秒 |
+| 报超时 | 模型太慢或网络不稳。当前 `AI_PROVIDER_TIMEOUT_MS` 默认 240 秒、Vercel 分析函数 `maxDuration: 300`；免费模型可能繁忙，可稍后重试或换更快的模型。若在 Netlify 入口约 2–3 分钟仍无结果，先看任务有没有创建（`POST /api/analyze` 返回 202）以及 Vercel Runtime Logs |
+| 任务返回 `AI_RATE_LIMITED` / “模型当前访问量过大” | 智谱免费视觉模型高峰期限流。当前在 `glm-4.6v-flash` 限流时会自动尝试 `glm-4.1v-thinking-flash`；仍失败则按提示稍后重试。频繁 429 时请等待一两分钟、检查免费额度，或改用付费模型 |
 | 报“报告结构不完整” | 模型未按 schema 返回且重试一次仍失败。可换更稳定的多模态模型；结构校验与报错是刻意设计，不会用假数据兜底 |
 | GitHub Pages 前端调后端出现 CORS 错误 | Vercel 的 `ALLOWED_ORIGINS` 必须写 Pages 的**完整 origin**（`https://<用户名>.github.io`），不能带仓库路径或斜杠；`VITE_API_BASE_URL` 指向 Vercel 根域名；重新部署/重跑构建 |
 | 上传 HEIC 照片失败 | 浏览器端只支持 JPG / PNG / WEBP；iPhone 可在相册导出 JPG，或截图后上传。建议始终提供自然光、无滤镜、无美颜的单人照 |
