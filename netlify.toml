@@ -1,6 +1,5 @@
-# Netlify 只托管静态前端。中国大陆访问 *.vercel.app 常被 DNS 污染 / 阻断，
-# 所以这里用可访问的 *.netlify.app 作为入口，由 Netlify 服务端把 /api/* 转发到已部署的 Vercel 后端。
-# API 密钥只需保存在 Vercel 环境变量里，不需要放到 Netlify。
+# Netlify 托管静态前端与 /api 函数入口。中国大陆访问 *.vercel.app 常被 DNS 污染 / 阻断，
+# 所以用可访问的 *.netlify.app；函数再把请求转发给 Vercel 后端。API 密钥只保存在 Vercel 环境变量里。
 [build]
   command = "pnpm build"
   publish = "dist"
@@ -8,11 +7,8 @@
 [build.environment]
   NODE_VERSION = "22"
 
-[[redirects]]
-  from = "/api/*"
-  to = "https://yuelao-eye-lab.vercel.app/api/:splat"
-  status = 200
-  force = true
+[functions]
+  directory = "netlify/functions"
 
 [[headers]]
   for = "/*"
