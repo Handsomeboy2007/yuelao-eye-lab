@@ -1,17 +1,16 @@
 // Netlify Functions v2 入口：把 /api/* 转发给已经部署好的 Vercel 后端。
-// 不直接用 Netlify redirects proxy，因为 Netlify 的 proxy rewrite 硬超时为 26 秒；
-// 同步函数有 60 秒执行窗口，足够等待多模态模型返回完整报告。
-// API Key 仍只保存在 Vercel 环境变量里，本函数不读取也不接触它。
+// 不直接用 Netlify redirects proxy，因为 proxy rewrite 硬超时为 26 秒；
+// Netlify 的边缘网关还会在约 30 秒没有收到任何响应数据时以 Inactivity Timeout 中断。
+// 因此这里返回一个流式响应：立即发送一个空格（JSON 允许前导空白）并每 5 秒发送心跳，
+// 保持网关连接活跃，直到 Vercel 后端返回完整 JSON。API Key 仍只保存在 Vercel 环境变量里。
 
 const TARGET_ORIGIN = 'https://yuelao-eye-lab.vercel.app';
 const FORWARD_REQUEST_HEADERS = ['content-type', 'accept'];
-const FORWARD_RESPONSE_HEADERS = [
-  'content-type',
-  'cache-control',
-  'x-content-type-options',
-  'referrer-policy',
-  'retry-after',
-];
+const encoder = new TextEncoder();
+
+function errorPayload(code, message) {
+  return JSON.stringify({ ok: false, error: { code, message, retryable: true } });
+}
 
 export default async (request) => {
   const incoming = new URL(request.url);
@@ -28,36 +27,58 @@ export default async (request) => {
     body = await request.arrayBuffer();
   }
 
-  let upstream;
-  try {
-    upstream = await fetch(target, {
-      method: request.method,
-      headers,
-      body,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(58_000),
-    });
-  } catch (error) {
-    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-    const payload = timedOut
-      ? { ok: false, error: { code: 'AI_TIMEOUT', message: 'AI 分析用时超过 58 秒，请稍后重试或换用响应更快的模型。', retryable: true } }
-      : { ok: false, error: { code: 'API_UNREACHABLE', message: '暂时无法连接分析服务，请稍后重试。', retryable: true } };
-    return new Response(JSON.stringify(payload), {
-      status: 504,
-      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, max-age=0' },
-    });
-  }
+  const stream = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const write = (value) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(value));
+        } catch {
+          closed = true;
+        }
+      };
+      // 让响应头尽快到达浏览器/网关；JSON.parse 会忽略前导空白。
+      write(' ');
+      const keepalive = setInterval(() => write(' '), 5000);
 
-  const payload = await upstream.arrayBuffer();
-  const responseHeaders = new Headers();
-  for (const name of FORWARD_RESPONSE_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) responseHeaders.set(name, value);
-  }
-  responseHeaders.set('cache-control', 'no-store, max-age=0');
-  return new Response(payload, {
-    status: upstream.status,
-    headers: responseHeaders,
+      try {
+        const upstream = await fetch(target, {
+          method: request.method,
+          headers,
+          body,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(58_000),
+        });
+        const payload = new Uint8Array(await upstream.arrayBuffer());
+        clearInterval(keepalive);
+        if (payload.length > 0) {
+          if (!closed) controller.enqueue(payload);
+        } else if (upstream.status >= 400) {
+          write(errorPayload('UPSTREAM_EMPTY', '分析服务暂时没有返回内容，请稍后再试。'));
+        }
+      } catch (error) {
+        clearInterval(keepalive);
+        const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+        write(
+          timedOut
+            ? errorPayload('AI_TIMEOUT', 'AI 分析用时超过 58 秒，请稍后重试或换用响应更快的模型。')
+            : errorPayload('API_UNREACHABLE', '暂时无法连接分析服务，请稍后重试。'),
+        );
+      } finally {
+        clearInterval(keepalive);
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // 客户端已取消时忽略。
+        }
+      }
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, max-age=0' },
   });
 };
 
