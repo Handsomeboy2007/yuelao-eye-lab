@@ -141,12 +141,14 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
       max_tokens?: number;
       temperature?: number;
       stream?: boolean;
+      thinking?: { type: string };
     };
     expect(body.model).toBe('vision-test-model');
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.stream).toBe(false);
     expect(body.temperature).toBe(0.25);
     expect(body.max_tokens).toBe(9000);
+    expect(body.thinking).toBeUndefined();
 
     expect(body.messages[0].role).toBe('system');
     expect(String(body.messages[0].content)).toContain('不是月老鳌烨官方算法');
@@ -213,6 +215,27 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(result.body.error.message).toContain('18 周岁');
     expect(result.body.error.retryable).toBe(false);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Zhipu-style raw base64 images and explicit thinking mode', async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => modelReply(okAiPayload()));
+    const result = await runAnalysis(makeRequest(), {
+      env: { ...AI_ENV, AI_IMAGE_URL_MODE: 'raw_base64', AI_THINKING: 'disabled' },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.status).toBe(200);
+    const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)) as {
+      thinking?: { type: string };
+      messages: Array<{ content: unknown }>;
+    };
+    expect(body.thinking).toEqual({ type: 'disabled' });
+    const parts = body.messages[1].content as Array<{
+      type: string;
+      image_url?: { url?: string; detail?: string };
+    }>;
+    const imagePart = parts.find((part) => part.type === 'image_url');
+    expect(imagePart?.image_url?.url).toBe(TEST_DATA_URL.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ''));
+    expect(imagePart?.image_url?.detail).toBeUndefined();
   });
 
   it('retries once when the first model output is structurally invalid, then succeeds', async () => {

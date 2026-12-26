@@ -9,6 +9,10 @@ export interface AiConfig {
   temperature: number;
   jsonMode: boolean;
   timeoutMs: number;
+  /** 多数 OpenAI 兼容服务接受 data URL；智谱等部分服务要求纯 base64。 */
+  imageUrlMode: 'data_url' | 'raw_base64';
+  /** GLM-4.6V 系列可开关思考；默认不发送该字段，保持对其它服务商的兼容。 */
+  thinkingMode: 'default' | 'enabled' | 'disabled';
 }
 
 function parsePositiveInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -27,6 +31,10 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
   const apiKey = env.AI_API_KEY?.trim();
   if (!apiKey) return null;
   const baseUrl = (env.AI_API_BASE_URL?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const imageUrlMode = env.AI_IMAGE_URL_MODE?.trim().toLowerCase() === 'raw_base64' ? 'raw_base64' : 'data_url';
+  const thinkingRaw = env.AI_THINKING?.trim().toLowerCase();
+  const thinkingMode =
+    thinkingRaw === 'enabled' || thinkingRaw === 'disabled' ? thinkingRaw : 'default';
 
   return {
     apiKey,
@@ -36,6 +44,8 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
     temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
     jsonMode: env.AI_JSON_MODE !== 'false',
     timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 55_000, 5000, 58_000),
+    imageUrlMode,
+    thinkingMode,
   };
 }
 
@@ -75,15 +85,36 @@ export async function callVisionModel(
   config: AiConfig,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
+  const outboundMessages =
+    config.imageUrlMode === 'raw_base64'
+      ? messages.map((message) => {
+          if (message.role !== 'user' || typeof message.content === 'string') return message;
+          return {
+            ...message,
+            content: message.content.map((part) => {
+              if (part.type !== 'image_url') return part;
+              // 智谱的 Base64 图片示例使用裸 base64；去掉 data URL 前缀并去掉 detail 字段。
+              return {
+                type: 'image_url' as const,
+                image_url: { url: part.image_url.url.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '') },
+              };
+            }),
+          };
+        })
+      : messages;
+
   const body: Record<string, unknown> = {
     model: config.model,
-    messages,
+    messages: outboundMessages,
     temperature: config.temperature,
     max_tokens: config.maxTokens,
     stream: false,
   };
   if (config.jsonMode) {
     body.response_format = { type: 'json_object' };
+  }
+  if (config.thinkingMode !== 'default') {
+    body.thinking = { type: config.thinkingMode };
   }
 
   let response: Response;

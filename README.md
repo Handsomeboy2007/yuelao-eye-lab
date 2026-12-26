@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-11110F)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-11110F)](https://tailwindcss.com/)
 [![Vite](https://img.shields.io/badge/Vite-8-11110F)](https://vite.dev/)
-[![Tests](https://img.shields.io/badge/tests-48%20unit%20%2B%208%20E2E-795923)](#测试与验证)
+[![Tests](https://img.shields.io/badge/tests-49%20unit%20%2B%208%20E2E-795923)](#测试与验证)
 
 > **独立体系声明**：本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不是月老鳌烨官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
 
@@ -60,7 +60,7 @@
 | GitHub Pages 工作流 | ✅ 已发布并验证 | 线上地址：<https://handsomeboy2007.github.io/yuelao-eye-lab/>（纯静态演示模式）。首页、上传、示例报告 8 维卡、示例行动方案 7 条建议均已用无头浏览器在线走通；manifest 与 service worker 正常注册，390px 手机视口无横向溢出 |
 | Vercel 全栈部署 | ✅ 已配置，⚠️ 未实际发布 | `vercel.json`、`api/*.ts` 就绪；导入仓库并填环境变量即可；无需更改代码 |
 | PWA / 添加到主屏幕 | ✅ 已构建验证，⚠️ 未做真机安装 | 生产构建下 service worker（缓存版本 v4）注册成功，预缓存完整静态外壳（含 V2 实验室 chunk 与示例插画）、0 项 API；断网后可打开首页、示例报告、示例行动方案与示例实验室。未在真实 iPhone / Android 设备上走安装界面，界面入口按第 8 节操作 |
-| 自动化测试 | ✅ 全部通过 | 48 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
+| 自动化测试 | ✅ 全部通过 | 49 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
 
 > 本 MVP **没有**用假数据冒充真实 AI。未配置 `AI_API_KEY` 时 `/api/health` 返回 `mode: "demo"`，上传页显示“演示模式”，分析页不做扫描动画而是显示“未进行图像分析”，报告与行动方案顶部持续显示“演示模式 · 以下为虚构示例”。
 
@@ -99,7 +99,7 @@ pnpm dev          # 本地开发（含 /api 本地适配）
 pnpm build        # 类型检查 + 生产构建到 dist/
 pnpm preview      # 预览生产构建：http://127.0.0.1:4173
 pnpm typecheck    # TypeScript 检查
-pnpm test         # Vitest：48 个单元 / HTTP 集成测试
+pnpm test         # Vitest：49 个单元 / HTTP 集成测试
 pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 ```
 
@@ -148,6 +148,8 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 | `AI_MAX_TOKENS` | 否 | `9000` | 单次输出上限（范围 1000–16000）；V2 多出逐张五官、氛围联想与幽默字段，建议不低于 9000 |
 | `AI_TEMPERATURE` | 否 | `0.25` | 降低随意性 |
 | `AI_TIMEOUT_MS` | 否 | `55000` | 服务端模型超时，最大 58000（低于 Vercel 60 秒上限） |
+| `AI_IMAGE_URL_MODE` | 否 | `data_url` | 图片传参方式；智谱要求 `raw_base64`（裸 base64），OpenAI 等保持默认 `data_url` |
+| `AI_THINKING` | 否 | `default` | 不发送该字段；可设 `enabled` / `disabled`。智谱 GLM-4.6V-Flash 建议 `disabled` 以提速并减少推理 token |
 | `ALLOWED_ORIGINS` | 否 | 空（仅同源） | 逗号分隔的完整 origin，例如 `https://yourname.github.io` |
 | `RATE_LIMIT_MAX` | 否 | `6` | 真实模式每 IP 每窗口最大分析次数；`0` 关闭基础限流 |
 | `RATE_LIMIT_WINDOW_MS` | 否 | `600000` | 限流窗口（毫秒） |
@@ -181,7 +183,24 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 5. 服务端用八项之和计算总分，按固定映射计算段位、排名区间、班级和班草 / 校草结论；模型不能自编这些数字。区域评分会夹紧到 0–10；近似框归一化到 0–1 并夹紧到画面内，区域顺序按眼睛→眉毛→鼻子→嘴唇→下颌轮廓→皮肤规范排序。
 6. 报告只含文字 / 数值 / 归一化近似框，不包含任何照片或 data URL；客户端只把 AI 报告存入 `sessionStorage`（键 `yuelao-eye.report.v2`）。照片预览另存在一个非持久化的内存 store 中，仅用于本次标签页的实验室交互。
 
-### 5.4 服务商兼容性提示
+### 5.4 智谱 GLM-4.6V-Flash 免费配置（零成本云端的首选）
+
+智谱目前的 **GLM-4.6V-Flash** 是免费视觉模型（官方模型概览标注：128K 上下文、32K 最大输出，支持图片理解与思考开关；免费政策/速率限制以官方页面为准），接口为 OpenAI 兼容的 Chat Completions。在 Vercel 或 `.env.local` 中按下面这组值填写即可：
+
+| 变量 | 值 |
+| --- | --- |
+| `AI_API_KEY` | 你在 [智谱开放平台](https://open.bigmodel.cn/) 创建的 API Key（不要提交到仓库） |
+| `AI_MODEL` | `glm-4.6v-flash` |
+| `AI_API_BASE_URL` | `https://open.bigmodel.cn/api/paas/v4` |
+| `AI_IMAGE_URL_MODE` | `raw_base64` |
+| `AI_THINKING` | `disabled` |
+| `AI_JSON_MODE` | `true`；若服务商报 response_format 不支持，再改为 `false` |
+| `AI_MAX_TOKENS` | `9000` |
+| `AI_TIMEOUT_MS` | `58000`（Vercel 函数上限 60 秒，不要超过） |
+
+参考：[GLM-4.6V-Flash 官方文档](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash.md) · [智谱快速开始与 API Key](https://docs.bigmodel.cn/cn/guide/start/quick-start.md) · [模型概览](https://docs.bigmodel.cn/cn/guide/start/model-overview.md)。如果部署到 Vercel，整个项目同源即可，无需设置 `VITE_API_BASE_URL` 或 `ALLOWED_ORIGINS`。
+
+### 5.5 服务商兼容性提示
 
 - 需要支持 **Chat Completions 风格的多图 `image_url` 输入**。只支持文本或需要不同消息格式的服务商需自行加适配层。
 - 默认模型为 `gpt-4.1-mini`，你可以改成自己账号可用的视觉模型（例如 `gpt-4o` 或兼容平台的视觉模型名）。
@@ -398,7 +417,7 @@ V2 实验室的额外边界：
 
 ```text
 pnpm typecheck      # TypeScript 0 errors
-pnpm test           # 5 files, 48 tests passed
+pnpm test           # 5 files, 49 tests passed
 pnpm test:e2e       # 8 tests passed（desktop 5 + mobile 3）
 pnpm build          # production build → dist/
 ```
