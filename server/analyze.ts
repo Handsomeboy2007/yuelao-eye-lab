@@ -1,0 +1,157 @@
+import { aiRawResponseSchema } from '../src/shared/ai-schema';
+import { createDemoReport } from '../src/shared/demo-report';
+import { DEFAULT_REFUSAL_MESSAGE, REFUSAL_MESSAGES } from '../src/shared/report-copy';
+import type { AnalyzeApiResponse, AnalysisReport } from '../src/shared/types';
+import { callVisionModel, parseLooseJson, resolveAiConfig } from './ai-provider';
+import { AnalysisError } from './errors';
+import { buildMessages, type ChatMessage } from './prompt';
+import { buildReportFromAi } from './report-builder';
+import { analyzeRequestSchema, describeValidationIssues } from './request-schema';
+
+export interface RunAnalysisOptions {
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  idFactory?: () => string;
+}
+
+export interface RunAnalysisResult {
+  status: number;
+  body: AnalyzeApiResponse;
+}
+
+export function errorResult(
+  status: number,
+  code: string,
+  message: string,
+  retryable: boolean,
+): RunAnalysisResult {
+  return {
+    status,
+    body: {
+      ok: false,
+      error: { code, message, retryable },
+    },
+  };
+}
+
+const CORRECTION_SUFFIX =
+  '请保持同样的分析，只返回一个修正后的合法 JSON 对象。不要 Markdown、不要代码块、不要额外解释。';
+
+function correctionFor(reason: string): string {
+  return `上一次输出未通过结构校验：${reason.slice(0, 500)}。${CORRECTION_SUFFIX}`;
+}
+
+/**
+ * 无状态分析入口：
+ * - 未配置 AI_API_KEY：返回明确标记为 demo 的虚构示例；
+ * - 已配置：服务端直接调用多模态模型，校验 JSON，计算总分与定位；
+ * - 照片与密钥均不在本函数之外持久化。
+ */
+export async function runAnalysis(
+  rawBody: unknown,
+  options: RunAnalysisOptions = {},
+): Promise<RunAnalysisResult> {
+  const env = options.env ?? process.env;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = options.now ?? (() => new Date());
+
+  const parsedRequest = analyzeRequestSchema.safeParse(rawBody);
+  if (!parsedRequest.success) {
+    return errorResult(400, 'INVALID_INPUT', describeValidationIssues(parsedRequest.error.issues), false);
+  }
+  const request = parsedRequest.data;
+  const config = resolveAiConfig(env);
+
+  if (!config) {
+    const report = createDemoReport({
+      photosAnalyzed: request.images.length,
+      createdAt: now().toISOString(),
+    });
+    return { status: 200, body: { ok: true, report } };
+  }
+
+  let messages: ChatMessage[] = buildMessages(request);
+  let lastReason = '';
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let modelText: string;
+    try {
+      modelText = await callVisionModel(messages, config, fetchImpl);
+    } catch (error) {
+      if (error instanceof AnalysisError) {
+        return errorResult(error.status, error.code, error.message, error.retryable);
+      }
+      return errorResult(502, 'AI_UNKNOWN_ERROR', 'AI 服务调用失败，请稍后重试。', true);
+    }
+
+    let candidate: unknown;
+    try {
+      candidate = parseLooseJson(modelText);
+    } catch {
+      lastReason = '响应不是合法 JSON';
+      if (attempt === 0) {
+        messages = [
+          ...messages,
+          { role: 'assistant', content: modelText.slice(0, 14_000) },
+          { role: 'user', content: correctionFor(lastReason) },
+        ];
+        continue;
+      }
+      return errorResult(
+        502,
+        'AI_OUTPUT_INVALID',
+        'AI 返回的报告格式不合法，已重试一次仍未成功。请稍后再试。',
+        true,
+      );
+    }
+
+    const validated = aiRawResponseSchema.safeParse(candidate);
+    if (!validated.success) {
+      lastReason = validated.error.issues
+        .slice(0, 4)
+        .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+        .join('；');
+      if (attempt === 0) {
+        messages = [
+          ...messages,
+          { role: 'assistant', content: modelText.slice(0, 14_000) },
+          { role: 'user', content: correctionFor(lastReason) },
+        ];
+        continue;
+      }
+      return errorResult(
+        502,
+        'AI_OUTPUT_INVALID',
+        'AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。',
+        true,
+      );
+    }
+
+    const output = validated.data;
+    if (output.status === 'refused') {
+      return errorResult(
+        422,
+        `AI_REFUSED_${output.code}`,
+        REFUSAL_MESSAGES[output.code] ?? output.message ?? DEFAULT_REFUSAL_MESSAGE,
+        false,
+      );
+    }
+
+    let report: AnalysisReport;
+    try {
+      report = buildReportFromAi(output.analysis, {
+        model: config.model,
+        request,
+        now: now(),
+        id: options.idFactory ? options.idFactory() : undefined,
+      });
+    } catch {
+      return errorResult(500, 'REPORT_BUILD_FAILED', '分析结果整理失败，请稍后重试。', true);
+    }
+
+    return { status: 200, body: { ok: true, report } };
+  }
+
+  return errorResult(502, 'AI_OUTPUT_INVALID', 'AI 返回的报告格式不合法，请稍后重试。', true);
+}

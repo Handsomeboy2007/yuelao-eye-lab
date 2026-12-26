@@ -1,0 +1,9 @@
+export const MAX_PHOTOS = 4;
+export const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024;
+export const MAX_TOTAL_DATA_URL_CHARS = 3_200_000;
+export const PREVIEW_MAX_EDGE = 1600;
+export const PREVIEW_QUALITY = 0.86;
+export const MIN_PHOTO_EDGE = 320;
+export const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
+export const ANALYSIS_TIMEOUT_MS = 75_000;

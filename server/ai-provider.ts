@@ -1,0 +1,174 @@
+import { AnalysisError } from './errors';
+import type { ChatMessage } from './prompt';
+
+export interface AiConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  maxTokens: number;
+  temperature: number;
+  jsonMode: boolean;
+  timeoutMs: number;
+}
+
+function parsePositiveInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = Number.parseInt(raw ?? '', 10);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function parseFloatInRange(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = Number.parseFloat(raw ?? '');
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
+  const apiKey = env.AI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const baseUrl = (env.AI_API_BASE_URL?.trim() || 'https://api.openai.com/v1').replace(/\/+$/, '');
+
+  return {
+    apiKey,
+    baseUrl,
+    model: env.AI_MODEL?.trim() || 'gpt-4.1-mini',
+    maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 7000, 1000, 16000),
+    temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
+    jsonMode: env.AI_JSON_MODE !== 'false',
+    timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 55_000, 5000, 58_000),
+  };
+}
+
+function completionsUrl(baseUrl: string): string {
+  return baseUrl.endsWith('/chat/completions') ? baseUrl : `${baseUrl}/chat/completions`;
+}
+
+interface ProviderResponse {
+  choices?: Array<{
+    message?: {
+      content?: unknown;
+    };
+  }>;
+}
+
+function extractContent(payload: ProviderResponse): string {
+  const content = payload.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && 'text' in part) {
+          const text = (part as { text?: unknown }).text;
+          return typeof text === 'string' ? text : '';
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
+/** 调用 OpenAI 兼容的 Chat Completions 多模态接口，返回模型原始文本。 */
+export async function callVisionModel(
+  messages: ChatMessage[],
+  config: AiConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const body: Record<string, unknown> = {
+    model: config.model,
+    messages,
+    temperature: config.temperature,
+    max_tokens: config.maxTokens,
+    stream: false,
+  };
+  if (config.jsonMode) {
+    body.response_format = { type: 'json_object' };
+  }
+
+  let response: Response;
+  try {
+    response = await fetchImpl(completionsUrl(config.baseUrl), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(config.timeoutMs),
+    });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      throw new AnalysisError(
+        504,
+        'AI_TIMEOUT',
+        'AI 分析超时了。请稍后重试，或换用响应更快的多模态模型。',
+        true,
+      );
+    }
+    throw new AnalysisError(
+      502,
+      'AI_UNREACHABLE',
+      '无法连接 AI 服务。请检查服务端网络、AI_API_BASE_URL 与模型服务状态。',
+      true,
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new AnalysisError(502, 'AI_AUTH_FAILED', 'AI 服务鉴权失败，请检查服务端的 AI_API_KEY 配置。', false);
+    }
+    if (response.status === 404) {
+      throw new AnalysisError(
+        502,
+        'AI_MODEL_NOT_FOUND',
+        'AI 服务找不到指定模型或接口，请检查服务端 AI_MODEL 与 AI_API_BASE_URL。',
+        false,
+      );
+    }
+    if (response.status === 429) {
+      throw new AnalysisError(503, 'AI_RATE_LIMITED', 'AI 服务当前繁忙或额度受限，请稍后再试。', true);
+    }
+    if (response.status >= 500) {
+      throw new AnalysisError(502, 'AI_UPSTREAM_ERROR', 'AI 服务暂时不可用，请稍后再试。', true);
+    }
+    throw new AnalysisError(
+      502,
+      'AI_REQUEST_REJECTED',
+      'AI 服务拒绝了本次请求。请确认 AI_MODEL 支持图像输入，并检查服务端接口配置。',
+      false,
+    );
+  }
+
+  let payload: ProviderResponse;
+  try {
+    payload = (await response.json()) as ProviderResponse;
+  } catch {
+    throw new AnalysisError(502, 'AI_INVALID_RESPONSE', 'AI 服务返回了无法解析的响应，请稍后重试。', true);
+  }
+
+  const content = extractContent(payload).trim();
+  if (!content) {
+    throw new AnalysisError(502, 'AI_EMPTY_RESPONSE', 'AI 服务没有返回分析内容，请稍后重试。', true);
+  }
+  return content;
+}
+
+/** 从模型文本中提取 JSON。仅用于容错，不执行其中任何内容。 */
+export function parseLooseJson(text: string): unknown {
+  let cleaned = text.replace(/^\uFEFF/, '').trim();
+  const fenced = cleaned.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced) cleaned = fenced[1].trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('No JSON object found in model response');
+  }
+}

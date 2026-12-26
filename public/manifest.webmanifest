@@ -1,0 +1,50 @@
+{
+  "name": "月老鳌烨颜值研究所",
+  "short_name": "颜值研究所",
+  "description": "一套独立设计的八维审美评价体系：评分依据、现实定位与可执行的颜值提升建议。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#11110F",
+  "theme_color": "#11110F",
+  "categories": ["lifestyle", "photo"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "开始分析",
+      "short_name": "分析",
+      "description": "上传照片，开始八维审美分析",
+      "url": "./#/upload",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "示例报告",
+      "short_name": "示例",
+      "description": "查看虚构示例报告，不会分析照片",
+      "url": "./#/report/demo",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

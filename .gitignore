@@ -1,0 +1,31 @@
+# dependencies / build
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+
+# secrets — never commit real keys
+.env
+.env.*
+!.env.example
+!.env.local.example
+*.local
+
+# deployment / QA artifacts
+.vercel/
+.playwright/
+playwright-report/
+test-results/
+blob-report/
+.edge-profile*/
+build.log
+e2e-run.log
+*.log
+docs/screenshots/qa-summary.json
+
+# local OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
