@@ -5761,25 +5761,77 @@ const CORRECTION_SUFFIX = "请保持同样的分析，只返回一个修正后�
 function correctionFor(reason) {
 	return `上一次输出未通过结构校验：${reason.slice(0, 500)}。${CORRECTION_SUFFIX}`;
 }
-/** 容忍模型把 V2 三项误放到 analysis 外层：在本地结构校验前移回 analysis。 */
+function asRecord(value) {
+	return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function placeholderAdvice(category) {
+	return {
+		category,
+		title: "暂无额外建议",
+		why: "本次模型没有返回这个分类的建议，可以先从其它已返回的分类开始。",
+		how: ["先执行其它分类里最适合你的一条建议。", "稍后重新分析时再补充关注这个分类。"],
+		effect: "不提供额外效果承诺。",
+		cost: "低",
+		priority: "低"
+	};
+}
+/**
+* 对多模态模型的常见小偏差做本地规范化，再交给 Zod 严格校验：
+* - 把误放在 analysis 外层的 V2 字段移回 analysis；
+* - 把根节点误包成数组时取出有效响应对象；
+* - advice 少于七类时，缺失的分类明确标成“暂无额外建议”占位，不冒充模型输出；
+* - humor.lines 不足两句时补一条不评价五官的通用提醒。
+* 核心分析、评分、结构和安全边界仍由 schema 严格校验。
+*/
 function normalizeCandidateShape(candidate) {
-	if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return candidate;
-	const record = candidate;
-	if (record.status !== "ok" || !record.analysis || typeof record.analysis !== "object" || Array.isArray(record.analysis)) return candidate;
-	const analysis = { ...record.analysis };
-	let moved = false;
+	const record = asRecord(Array.isArray(candidate) ? candidate.find((item) => {
+		const record = asRecord(item);
+		return record !== null && ("status" in record || "analysis" in record);
+	}) : candidate);
+	if (!record) return candidate;
+	if (record.status !== "ok" && record.status !== "refused" && record.analysis) record.status = "ok";
+	if (record.status !== "ok") return record;
+	const analysis = asRecord(record.analysis);
+	if (!analysis) return record;
+	let normalizedAnalysis = { ...analysis };
 	for (const key of [
 		"photoAnalyses",
 		"vibeMatches",
 		"humor"
-	]) if (!(key in analysis) && key in record) {
-		analysis[key] = record[key];
-		moved = true;
+	]) if (!(key in normalizedAnalysis) && key in record) normalizedAnalysis[key] = record[key];
+	if (Array.isArray(normalizedAnalysis.advice)) {
+		const byCategory = /* @__PURE__ */ new Map();
+		for (const item of normalizedAnalysis.advice) {
+			const entry = asRecord(item);
+			const category = entry && typeof entry.category === "string" ? entry.category : "";
+			if (entry && ADVICE_CATEGORIES.includes(category) && !byCategory.has(category)) byCategory.set(category, entry);
+		}
+		let usedPlaceholder = false;
+		normalizedAnalysis.advice = ADVICE_CATEGORIES.map((category) => {
+			const found = byCategory.get(category);
+			if (found) return found;
+			usedPlaceholder = true;
+			return placeholderAdvice(category);
+		});
+		if (usedPlaceholder && Array.isArray(normalizedAnalysis.limitations) && normalizedAnalysis.limitations.length < 4) normalizedAnalysis.limitations = [...normalizedAnalysis.limitations, "本次模型没有返回部分建议分类，相关卡片为占位提示，不是额外分析。"];
 	}
-	return moved ? {
+	const humor = asRecord(normalizedAnalysis.humor);
+	if (humor && Array.isArray(humor.lines)) {
+		const validLines = humor.lines.filter((line) => typeof line === "string" && line.trim().length >= 5);
+		if (validLines.length < 2) normalizedAnalysis.humor = {
+			...humor,
+			headline: typeof humor.headline === "string" && humor.headline.trim().length >= 4 ? humor.headline : "镜头只是一次呈现，不必太用力",
+			lines: [
+				...validLines,
+				"小提醒：轻吐槽只针对照片和造型，不评价你这个人。",
+				"换个光线、角度和状态，常常就能看到不一样的呈现。"
+			].slice(0, 4)
+		};
+	}
+	return {
 		...record,
-		analysis
-	} : candidate;
+		analysis: normalizedAnalysis
+	};
 }
 /**
 * 无状态分析入口：

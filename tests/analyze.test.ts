@@ -322,6 +322,23 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('salvages a wrapped response with fewer advice categories and one humor line using explicit placeholders', async () => {
+    const raw = makeRawAnalysis();
+    raw.advice = raw.advice.slice(0, 5);
+    raw.humor.lines = raw.humor.lines.slice(0, 1);
+    const fetchImpl = vi.fn(async () => modelReply([{ status: 'ok', analysis: raw }]));
+    const result = await runAnalysis(makeRequest(), {
+      env: AI_ENV,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result.status).toBe(200);
+    if (!result.body.ok) throw new Error('expected success');
+    expect(result.body.report.advice).toHaveLength(7);
+    expect(result.body.report.advice.filter((item) => item.title === '暂无额外建议')).toHaveLength(2);
+    expect(result.body.report.humor.lines.length).toBeGreaterThanOrEqual(2);
+    expect(result.body.report.limitations.join('')).toContain('占位提示');
+  });
+
   it('normalizes dimension order and scores from the model copy', async () => {
     const raw = makeRawAnalysis();
     raw.dimensions = [...raw.dimensions].reverse();

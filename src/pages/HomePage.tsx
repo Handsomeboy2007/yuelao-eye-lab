@@ -753,7 +753,7 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="mt-5 font-mono text-[9px] uppercase leading-5 tracking-[0.16em] text-paper/30">
-            真实 AI 分析约 30–90 秒 · 取决于模型与网络 · 无需注册
+            真实 AI 分析通常 2–4 分钟 · 免费模型高峰期可能更久 · 无需注册
           </p>
         </div>
       </section>

@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-11110F)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-11110F)](https://tailwindcss.com/)
 [![Vite](https://img.shields.io/badge/Vite-8-11110F)](https://vite.dev/)
-[![Tests](https://img.shields.io/badge/tests-50%20unit%20%2B%208%20E2E-795923)](#测试与验证)
+[![Tests](https://img.shields.io/badge/tests-51%20unit%20%2B%208%20E2E-795923)](#测试与验证)
 
 > **独立体系声明**：本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不是月老鳌烨官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
 
@@ -62,7 +62,7 @@
 | Vercel 全栈部署 | ✅ 已部署并构建成功，⚠️ 中国大陆直连超时 | `vercel.json`、自包含的 `api/*.js` 与智谱环境变量已就绪；`*.vercel.app` 在中国大陆被 DNS 污染 / 阻断，真实入口使用 Netlify（见 6.1） |
 | Netlify 正式入口 | ✅ 已上线、公开可访问、实测真实 AI | <https://yuelao-eye-lab.netlify.app/>；静态前端 + `netlify/functions/api.mjs` + 后台 `analyze-worker.mjs` + Netlify Blobs；`/api/health` 返回 `{"ok":true,"mode":"ai","model":"glm-4.6v-flash"}`；已用 Playwright 在浏览器里从上传真实公开肖像一路走到真实报告页（8 张维度卡、总分 71.5、无控制台报错），另一次 API 级实测得到总分 68.5、6 个五官区域、3 条氛围联想；免费模型一次完整分析约 2–4 分钟 |
 | PWA / 添加到主屏幕 | ✅ 已构建验证，⚠️ 未做真机安装 | 生产构建下 service worker（缓存版本 v4）注册成功，预缓存完整静态外壳（含 V2 实验室 chunk 与示例插画）、0 项 API；断网后可打开首页、示例报告、示例行动方案与示例实验室。未在真实 iPhone / Android 设备上走安装界面，界面入口按第 8 节操作 |
-| 自动化测试 | ✅ 全部通过 | 50 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
+| 自动化测试 | ✅ 全部通过 | 51 个 Vitest 单元 / HTTP 集成测试 + 8 个 Playwright 桌面 / 手机 E2E 用例 |
 
 > 本 MVP **没有**用假数据冒充真实 AI。未配置 `AI_API_KEY` 时 `/api/health` 返回 `mode: "demo"`，上传页显示“演示模式”，分析页不做扫描动画而是显示“未进行图像分析”，报告与行动方案顶部持续显示“演示模式 · 以下为虚构示例”。
 
@@ -101,7 +101,7 @@ pnpm dev          # 本地开发（含 /api 本地适配）
 pnpm build        # 类型检查 + 生产构建到 dist/
 pnpm preview      # 预览生产构建：http://127.0.0.1:4173
 pnpm typecheck    # TypeScript 检查
-pnpm test         # Vitest：50 个单元 / HTTP 集成测试
+pnpm test         # Vitest：51 个单元 / HTTP 集成测试
 pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 ```
 
@@ -183,7 +183,7 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 1. 浏览器校验照片并压成 JPEG（最长边 ≤ 1600 px，quality 0.86）；总 data URL 长度限制 3.2M 字符，超出时本机自适应再压缩。
 2. `/api/analyze` 用 Zod 校验请求；未配置密钥则返回虚构 `demo` 报告。
 3. 真实模式调用 `{AI_API_BASE_URL}/chat/completions`，以 `image_url` data URL 输入多张照片，system prompt 内置八维定义、锚点、安全边界与输出 schema（含 V2 逐张五官 `photoAnalyses`、`vibeMatches`、`humor`）。
-4. AI 返回文本 → 从 Markdown 代码围栏（如有）提取 JSON；对尾随逗号、未转义引号 / 换行等小语法瑕疵用 `jsonrepair` 容错 → Zod 校验（6 个区域齐全、3 条氛围联想同时含明星与动漫、幽默 2–4 句等）→ 再校验 `photoAnalyses` 是否逐张覆盖所有上传照片。在 260 秒预算内最多自动重试两次；仍失败返回明确错误。为适配免费模型偏精炼的中文，过高的最低字数门槛已适当放宽（结构和数量仍严格）。
+4. AI 返回文本 → 从 Markdown 代码围栏（如有）提取 JSON；对尾随逗号、未转义引号 / 换行等小语法瑕疵用 `jsonrepair` 容错 → 对常见偏差做本地规范化（根节点误包成数组时解包、`advice` 少于七类时给缺失分类加上明确标为“暂无额外建议”的占位、`humor.lines` 不足时补通用提醒）→ Zod 校验（6 个区域齐全、3 条氛围联想同时含明星与动漫、幽默 2–4 句等）→ 再校验 `photoAnalyses` 是否逐张覆盖所有上传照片。在 260 秒预算内最多自动重试两次；仍失败返回明确错误。为适配免费模型偏精炼的中文，过高的最低字数门槛已适当放宽（结构和数量仍严格）。
 5. 服务端用八项之和计算总分，按固定映射计算段位、排名区间、班级和班草 / 校草结论；模型不能自编这些数字。区域评分会夹紧到 0–10；近似框归一化到 0–1 并夹紧到画面内，区域顺序按眼睛→眉毛→鼻子→嘴唇→下颌轮廓→皮肤规范排序。
 6. 报告只含文字 / 数值 / 归一化近似框，不包含任何照片或 data URL；客户端只把 AI 报告存入 `sessionStorage`（键 `yuelao-eye.report.v2`）。照片预览另存在一个非持久化的内存 store 中，仅用于本次标签页的实验室交互。
 
@@ -440,7 +440,7 @@ V2 实验室的额外边界：
 
 ```text
 pnpm typecheck      # TypeScript 0 errors
-pnpm test           # 5 files, 50 tests passed
+pnpm test           # 5 files, 51 tests passed
 pnpm test:e2e       # 8 tests passed（desktop 5 + mobile 3）
 pnpm build          # production build → dist/
 ```
