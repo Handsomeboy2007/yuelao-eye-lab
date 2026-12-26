@@ -123,15 +123,13 @@ export async function runAnalysis(
 
     const validated = aiRawResponseSchema.safeParse(candidate);
     if (!validated.success) {
-      lastReason = validated.error.issues
+      const issueSummary = validated.error.issues
         .slice(0, 4)
         .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
         .join('；');
+      lastReason = issueSummary;
       console.log(
-        `[analyze] attempt ${attempt + 1} schema invalid: ${validated.error.issues
-          .slice(0, 3)
-          .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
-          .join('；')}; mayRetry=${mayRetry()}`,
+        `[analyze] attempt ${attempt + 1} schema invalid: ${issueSummary}; mayRetry=${mayRetry()}`,
       );
       if (mayRetry()) {
         messages = [
@@ -144,7 +142,7 @@ export async function runAnalysis(
       return errorResult(
         502,
         'AI_OUTPUT_INVALID',
-        'AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。',
+        `AI 返回的报告结构不完整，已重试一次仍未成功。请稍后再试或更换多模态模型。${issueSummary}`,
         true,
       );
     }
