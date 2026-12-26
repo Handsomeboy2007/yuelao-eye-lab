@@ -1,3 +1,4 @@
+import { jsonrepair } from 'jsonrepair';
 import { AnalysisError } from './errors';
 import type { ChatMessage } from './prompt';
 
@@ -233,7 +234,14 @@ export function parseLooseJson(text: string): unknown {
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start >= 0 && end > start) {
-      return JSON.parse(cleaned.slice(start, end + 1));
+      const candidate = cleaned.slice(start, end + 1);
+      try {
+        return JSON.parse(candidate);
+      } catch {
+        // 模型偶尔会输出尾随逗号、未转义引号 / 换行或类似的小语法瑕疵。
+        // jsonrepair 只做语法修复，不执行任何内容；修复后仍交给 Zod 严格校验。
+        return JSON.parse(jsonrepair(candidate));
+      }
     }
     throw new Error('No JSON object found in model response');
   }
