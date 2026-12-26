@@ -3719,15 +3719,15 @@ const COSTS = [
 	"高"
 ];
 // src/shared/ai-schema.ts
-const reasonText = stringType().trim().min(20).max(500);
-const listText = stringType().trim().min(6).max(160);
+const reasonText = stringType().trim().min(8).max(500);
+const listText = stringType().trim().min(3).max(160);
 const dimensionsRawSchema = arrayType(objectType({
 	key: enumType(DIMENSION_KEYS),
 	score: numberType().finite().min(0),
 	reason: reasonText,
 	strengths: arrayType(listText).min(1).max(3),
 	weaknesses: arrayType(listText).min(1).max(3),
-	improvement: stringType().trim().min(15).max(400)
+	improvement: stringType().trim().min(6).max(400)
 })).length(8).superRefine((items, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
 	items.forEach((item, index) => {
@@ -3751,10 +3751,10 @@ const dimensionsRawSchema = arrayType(objectType({
 });
 const adviceRawArraySchema = arrayType(objectType({
 	category: enumType(ADVICE_CATEGORIES),
-	title: stringType().trim().min(5).max(80),
-	why: stringType().trim().min(15).max(400),
-	how: arrayType(stringType().trim().min(8).max(160)).min(2).max(4),
-	effect: stringType().trim().min(10).max(300),
+	title: stringType().trim().min(2).max(80),
+	why: stringType().trim().min(5).max(400),
+	how: arrayType(stringType().trim().min(3).max(160)).min(2).max(4),
+	effect: stringType().trim().min(4).max(300),
 	cost: enumType(COSTS),
 	priority: enumType(PRIORITIES)
 })).length(7).superRefine((items, ctx) => {
@@ -3774,8 +3774,8 @@ const adviceRawArraySchema = arrayType(objectType({
 });
 const priorityRawSchema = objectType({
 	area: stringType().trim().min(2).max(40),
-	action: stringType().trim().min(12).max(300),
-	expected: stringType().trim().min(8).max(200)
+	action: stringType().trim().min(4).max(300),
+	expected: stringType().trim().min(4).max(200)
 });
 const paletteList = arrayType(stringType().trim().min(1).max(24)).min(3).max(8);
 const faceBoxRawSchema = objectType({
@@ -3788,7 +3788,7 @@ const faceFeaturesRawSchema = arrayType(objectType({
 	key: enumType(FACE_FEATURE_KEYS),
 	score: numberType().finite().min(0).max(10),
 	visibility: enumType(FACE_VISIBILITIES),
-	note: stringType().trim().min(10).max(240),
+	note: stringType().trim().min(4).max(240),
 	box: faceBoxRawSchema
 })).length(6).superRefine((items, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
@@ -3807,7 +3807,7 @@ const faceFeaturesRawSchema = arrayType(objectType({
 });
 const photoAnalysesRawSchema = arrayType(objectType({
 	photoIndex: numberType().int().min(0).max(3),
-	summary: stringType().trim().min(10).max(200),
+	summary: stringType().trim().min(4).max(200),
 	features: faceFeaturesRawSchema
 })).min(1).max(4).superRefine((items, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
@@ -3824,7 +3824,7 @@ const vibeMatchesRawSchema = arrayType(objectType({
 	name: stringType().trim().min(2).max(40),
 	kind: enumType(VIBE_KINDS),
 	match: numberType().int().min(25).max(88),
-	reason: stringType().trim().min(15).max(200)
+	reason: stringType().trim().min(5).max(200)
 })).length(3).superRefine((items, ctx) => {
 	const seen = /* @__PURE__ */ new Set();
 	const kinds = /* @__PURE__ */ new Set();
@@ -3844,20 +3844,20 @@ const vibeMatchesRawSchema = arrayType(objectType({
 	});
 });
 const humorRawSchema = objectType({
-	headline: stringType().trim().min(12).max(80),
-	lines: arrayType(stringType().trim().min(15).max(200)).min(2).max(4)
+	headline: stringType().trim().min(4).max(80),
+	lines: arrayType(stringType().trim().min(5).max(200)).min(2).max(4)
 });
 const aiAnalysisRawSchema = objectType({
-	overallSummary: stringType().trim().min(30).max(500),
-	nativeEvaluation: stringType().trim().min(30).max(600),
-	currentPresentation: stringType().trim().min(30).max(600),
+	overallSummary: stringType().trim().min(10).max(500),
+	nativeEvaluation: stringType().trim().min(10).max(600),
+	currentPresentation: stringType().trim().min(10).max(600),
 	potential: objectType({
 		level: enumType([
 			"较高",
 			"中等",
 			"有限"
 		]),
-		description: stringType().trim().min(30).max(500)
+		description: stringType().trim().min(10).max(500)
 	}),
 	credibility: objectType({
 		level: enumType([
@@ -3865,7 +3865,7 @@ const aiAnalysisRawSchema = objectType({
 			"中等",
 			"较低"
 		]),
-		reason: stringType().trim().min(20).max(500)
+		reason: stringType().trim().min(6).max(500)
 	}),
 	dimensions: dimensionsRawSchema,
 	strengths: arrayType(listText).min(2).max(5),
@@ -3873,25 +3873,25 @@ const aiAnalysisRawSchema = objectType({
 	socialAdvantages: arrayType(listText).min(2).max(5),
 	style: objectType({
 		hair: objectType({
-			recommended: arrayType(stringType().trim().min(4).max(60)).min(2).max(4),
-			avoid: arrayType(stringType().trim().min(3).max(60)).min(2).max(4),
-			reason: stringType().trim().min(20).max(400)
+			recommended: arrayType(stringType().trim().min(2).max(60)).min(2).max(4),
+			avoid: arrayType(stringType().trim().min(2).max(60)).min(2).max(4),
+			reason: stringType().trim().min(6).max(400)
 		}),
 		wardrobe: objectType({
-			recommended: arrayType(stringType().trim().min(4).max(70)).min(2).max(4),
+			recommended: arrayType(stringType().trim().min(2).max(70)).min(2).max(4),
 			colors: paletteList,
-			avoid: arrayType(stringType().trim().min(3).max(60)).min(2).max(4),
-			reason: stringType().trim().min(20).max(400)
+			avoid: arrayType(stringType().trim().min(2).max(60)).min(2).max(4),
+			reason: stringType().trim().min(6).max(400)
 		})
 	}),
 	priorities: arrayType(priorityRawSchema).min(3).max(5),
 	advice: adviceRawArraySchema,
 	summary: objectType({
-		verdict: stringType().trim().min(20).max(500),
-		honestNote: stringType().trim().min(15).max(400),
-		nextStep: stringType().trim().min(15).max(400)
+		verdict: stringType().trim().min(8).max(500),
+		honestNote: stringType().trim().min(5).max(400),
+		nextStep: stringType().trim().min(5).max(400)
 	}),
-	limitations: arrayType(stringType().trim().min(12).max(240)).min(2).max(4),
+	limitations: arrayType(stringType().trim().min(4).max(240)).min(2).max(4),
 	photoAnalyses: photoAnalysesRawSchema,
 	vibeMatches: vibeMatchesRawSchema,
 	humor: humorRawSchema
@@ -3907,7 +3907,7 @@ discriminatedUnionType("status", [objectType({
 		"MULTIPLE_PEOPLE",
 		"LOW_VISIBILITY"
 	]),
-	message: stringType().trim().min(8).max(240)
+	message: stringType().trim().min(4).max(240)
 })]);
 // src/shared/demo-report.ts
 function dimension(key, score, copy) {

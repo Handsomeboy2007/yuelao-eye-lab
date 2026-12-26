@@ -159,7 +159,7 @@ export async function runAnalysis(
     const validated = aiRawResponseSchema.safeParse(candidate);
     if (!validated.success) {
       const issueSummary = validated.error.issues
-        .slice(0, 4)
+        .slice(0, 12)
         .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
         .join('；');
       lastReason = issueSummary;

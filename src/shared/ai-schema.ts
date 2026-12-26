@@ -10,8 +10,8 @@ import {
 import { MAX_PHOTOS } from './limits';
 import { ADVICE_CATEGORIES, COSTS, DIMENSION_KEYS, PRIORITIES } from './types';
 
-const reasonText = z.string().trim().min(20).max(500);
-const listText = z.string().trim().min(6).max(160);
+const reasonText = z.string().trim().min(8).max(500);
+const listText = z.string().trim().min(3).max(160);
 
 const dimensionRawSchema = z.object({
   key: z.enum(DIMENSION_KEYS),
@@ -19,7 +19,7 @@ const dimensionRawSchema = z.object({
   reason: reasonText,
   strengths: z.array(listText).min(1).max(3),
   weaknesses: z.array(listText).min(1).max(3),
-  improvement: z.string().trim().min(15).max(400),
+  improvement: z.string().trim().min(6).max(400),
 });
 
 const dimensionsRawSchema = z
@@ -48,10 +48,10 @@ const dimensionsRawSchema = z
 
 const adviceRawSchema = z.object({
   category: z.enum(ADVICE_CATEGORIES),
-  title: z.string().trim().min(5).max(80),
-  why: z.string().trim().min(15).max(400),
-  how: z.array(z.string().trim().min(8).max(160)).min(2).max(4),
-  effect: z.string().trim().min(10).max(300),
+  title: z.string().trim().min(2).max(80),
+  why: z.string().trim().min(5).max(400),
+  how: z.array(z.string().trim().min(3).max(160)).min(2).max(4),
+  effect: z.string().trim().min(4).max(300),
   cost: z.enum(COSTS),
   priority: z.enum(PRIORITIES),
 });
@@ -78,8 +78,8 @@ const adviceRawArraySchema = z
 
 const priorityRawSchema = z.object({
   area: z.string().trim().min(2).max(40),
-  action: z.string().trim().min(12).max(300),
-  expected: z.string().trim().min(8).max(200),
+  action: z.string().trim().min(4).max(300),
+  expected: z.string().trim().min(4).max(200),
 });
 
 const paletteList = z.array(z.string().trim().min(1).max(24)).min(3).max(8);
@@ -95,7 +95,7 @@ const faceFeatureRawSchema = z.object({
   key: z.enum(FACE_FEATURE_KEYS),
   score: z.number().finite().min(0).max(10),
   visibility: z.enum(FACE_VISIBILITIES),
-  note: z.string().trim().min(10).max(240),
+  note: z.string().trim().min(4).max(240),
   box: faceBoxRawSchema,
 });
 
@@ -117,7 +117,7 @@ const faceFeaturesRawSchema = z
 
 const photoAnalysisRawSchema = z.object({
   photoIndex: z.number().int().min(0).max(MAX_PHOTOS - 1),
-  summary: z.string().trim().min(10).max(200),
+  summary: z.string().trim().min(4).max(200),
   features: faceFeaturesRawSchema,
 });
 
@@ -143,7 +143,7 @@ const vibeMatchRawSchema = z.object({
   name: z.string().trim().min(2).max(40),
   kind: z.enum(VIBE_KINDS),
   match: z.number().int().min(VIBE_MATCH_MIN).max(VIBE_MATCH_MAX),
-  reason: z.string().trim().min(15).max(200),
+  reason: z.string().trim().min(5).max(200),
 });
 
 const vibeMatchesRawSchema = z
@@ -169,21 +169,21 @@ const vibeMatchesRawSchema = z
   });
 
 const humorRawSchema = z.object({
-  headline: z.string().trim().min(12).max(80),
-  lines: z.array(z.string().trim().min(15).max(200)).min(2).max(4),
+  headline: z.string().trim().min(4).max(80),
+  lines: z.array(z.string().trim().min(5).max(200)).min(2).max(4),
 });
 
 export const aiAnalysisRawSchema = z.object({
-  overallSummary: z.string().trim().min(30).max(500),
-  nativeEvaluation: z.string().trim().min(30).max(600),
-  currentPresentation: z.string().trim().min(30).max(600),
+  overallSummary: z.string().trim().min(10).max(500),
+  nativeEvaluation: z.string().trim().min(10).max(600),
+  currentPresentation: z.string().trim().min(10).max(600),
   potential: z.object({
     level: z.enum(['较高', '中等', '有限']),
-    description: z.string().trim().min(30).max(500),
+    description: z.string().trim().min(10).max(500),
   }),
   credibility: z.object({
     level: z.enum(['较高', '中等', '较低']),
-    reason: z.string().trim().min(20).max(500),
+    reason: z.string().trim().min(6).max(500),
   }),
   dimensions: dimensionsRawSchema,
   strengths: z.array(listText).min(2).max(5),
@@ -191,25 +191,25 @@ export const aiAnalysisRawSchema = z.object({
   socialAdvantages: z.array(listText).min(2).max(5),
   style: z.object({
     hair: z.object({
-      recommended: z.array(z.string().trim().min(4).max(60)).min(2).max(4),
-      avoid: z.array(z.string().trim().min(3).max(60)).min(2).max(4),
-      reason: z.string().trim().min(20).max(400),
+      recommended: z.array(z.string().trim().min(2).max(60)).min(2).max(4),
+      avoid: z.array(z.string().trim().min(2).max(60)).min(2).max(4),
+      reason: z.string().trim().min(6).max(400),
     }),
     wardrobe: z.object({
-      recommended: z.array(z.string().trim().min(4).max(70)).min(2).max(4),
+      recommended: z.array(z.string().trim().min(2).max(70)).min(2).max(4),
       colors: paletteList,
-      avoid: z.array(z.string().trim().min(3).max(60)).min(2).max(4),
-      reason: z.string().trim().min(20).max(400),
+      avoid: z.array(z.string().trim().min(2).max(60)).min(2).max(4),
+      reason: z.string().trim().min(6).max(400),
     }),
   }),
   priorities: z.array(priorityRawSchema).min(3).max(5),
   advice: adviceRawArraySchema,
   summary: z.object({
-    verdict: z.string().trim().min(20).max(500),
-    honestNote: z.string().trim().min(15).max(400),
-    nextStep: z.string().trim().min(15).max(400),
+    verdict: z.string().trim().min(8).max(500),
+    honestNote: z.string().trim().min(5).max(400),
+    nextStep: z.string().trim().min(5).max(400),
   }),
-  limitations: z.array(z.string().trim().min(12).max(240)).min(2).max(4),
+  limitations: z.array(z.string().trim().min(4).max(240)).min(2).max(4),
   photoAnalyses: photoAnalysesRawSchema,
   vibeMatches: vibeMatchesRawSchema,
   humor: humorRawSchema,
@@ -226,7 +226,7 @@ export const aiRawResponseSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('refused'),
     code: z.enum(AI_REFUSAL_CODES),
-    message: z.string().trim().min(8).max(240),
+    message: z.string().trim().min(4).max(240),
   }),
 ]);
 
