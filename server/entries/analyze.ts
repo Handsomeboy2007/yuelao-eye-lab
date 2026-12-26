@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleAnalyzeNode } from '../server/node-handler';
+import { handleAnalyzeNode } from '../node-handler';
 
 export const config = {
   maxDuration: 60,

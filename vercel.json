@@ -4,10 +4,10 @@
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
   "functions": {
-    "api/analyze.ts": {
+    "api/analyze.js": {
       "maxDuration": 60
     },
-    "api/health.ts": {
+    "api/health.js": {
       "maxDuration": 10
     }
   },
