@@ -103,6 +103,93 @@ export async function requestAnalysis(
     else externalSignal.addEventListener('abort', forwardAbort, { once: true });
   }
 
+  const throwIfAborted = () => {
+    if (!controller.signal.aborted) return;
+    if (externalSignal?.aborted) throw new AnalysisError('CANCELLED', '已取消本次分析。', false);
+    if (timedOut) throw new AnalysisError('CLIENT_TIMEOUT', '等待分析结果超时，请稍后重试或更换响应更快的模型。', true);
+    throw new AnalysisError('CANCELLED', '已取消本次分析。', false);
+  };
+
+  const delay = (ms: number) =>
+    new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        controller.signal.removeEventListener('abort', finish);
+        resolve();
+      };
+      const timer = window.setTimeout(finish, ms);
+      controller.signal.addEventListener('abort', finish, { once: true });
+    });
+
+  // Netlify 的同步函数约 30 秒即被网关中断；生产入口因此采用“创建任务 + 轮询”。
+  // 本机 Vite API 和 Vercel 直连仍返回同步 200 报告，这段逻辑会直接走原来的分支。
+  const waitForAnalysisJob = async (jobId: string): Promise<AnalysisReport> => {
+    let transientFailures = 0;
+    for (;;) {
+      throwIfAborted();
+      let response: Response;
+      try {
+        response = await fetch(apiUrl(`analyze-status?id=${encodeURIComponent(jobId)}`), {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+      } catch {
+        throwIfAborted();
+        transientFailures += 1;
+        if (transientFailures <= 2) {
+          await delay(1500);
+          continue;
+        }
+        throw new AnalysisError('NETWORK_ERROR', '无法连接分析服务，请检查网络后重试。', true);
+      }
+
+      let payload: unknown;
+      try {
+        payload = (await response.json()) as unknown;
+      } catch {
+        throwIfAborted();
+        transientFailures += 1;
+        if (transientFailures <= 2) {
+          await delay(1500);
+          continue;
+        }
+        throw new AnalysisError('INVALID_RESPONSE', '分析服务返回了无法解析的内容，请稍后重试。', true, response.status);
+      }
+
+      if (payload && typeof payload === 'object') {
+        const record = payload as Record<string, unknown>;
+        if (record.ok === true && record.status === 'pending') {
+          transientFailures = 0;
+          await delay(1500);
+          continue;
+        }
+        if (record.ok === true && record.status === 'done') {
+          const report = record.report as AnalysisReport | undefined;
+          if (report && typeof report === 'object' && Array.isArray(report.dimensions) && report.overall) {
+            return report;
+          }
+          throw new AnalysisError('INVALID_REPORT', '分析服务返回的报告不完整，请稍后重试。', true, response.status);
+        }
+      }
+
+      const errorPayload = extractErrorPayload(payload);
+      if (errorPayload) {
+        throw new AnalysisError(errorPayload.code, errorPayload.message, errorPayload.retryable, response.status);
+      }
+      throw new AnalysisError(
+        'REQUEST_FAILED',
+        '分析任务没有成功完成，请稍后重试。',
+        response.status >= 500 || response.status === 429,
+        response.status,
+      );
+    }
+  };
+
   try {
     let response: Response;
     try {
@@ -110,6 +197,7 @@ export async function requestAnalysis(
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(request),
+        cache: 'no-store',
         signal: controller.signal,
       });
     } catch {
@@ -127,6 +215,13 @@ export async function requestAnalysis(
       payload = (await response.json()) as unknown;
     } catch {
       throw new AnalysisError('INVALID_RESPONSE', '分析服务返回了无法解析的内容，请稍后重试。', true, response.status);
+    }
+
+    if (response.status === 202 && payload && typeof payload === 'object') {
+      const record = payload as Record<string, unknown>;
+      if (record.ok === true && typeof record.jobId === 'string') {
+        return await waitForAnalysisJob(record.jobId);
+      }
     }
 
     if (!response.ok || !payload || typeof payload !== 'object' || !('ok' in payload) || payload.ok !== true) {

@@ -1,85 +1,189 @@
-// Netlify Functions v2 入口：把 /api/* 转发给已经部署好的 Vercel 后端。
-// 不直接用 Netlify redirects proxy，因为 proxy rewrite 硬超时为 26 秒；
-// Netlify 的边缘网关还会在约 30 秒没有收到任何响应数据时以 Inactivity Timeout 中断。
-// 因此这里返回一个流式响应：立即发送一个空格（JSON 允许前导空白）并每 5 秒发送心跳，
-// 保持网关连接活跃，直到 Vercel 后端返回完整 JSON。API Key 仍只保存在 Vercel 环境变量里。
+import { randomUUID } from 'node:crypto';
+import { getStore } from '@netlify/blobs';
+
+// Netlify 同步函数/边缘网关约 30 秒就会中断长请求，而多模态模型整理完整报告经常超过 30 秒。
+// 所以 POST /api/analyze 只负责创建任务并触发后台函数，浏览器随后轮询 /api/analyze-status。
+// 后台函数最多可运行 15 分钟，它再调用已经部署好的 Vercel 后端（60 秒上限、持有 AI Key）。
+// API Key 仍只保存在 Vercel 环境变量里，Netlify 侧不读取、不接触它。
 
 const TARGET_ORIGIN = 'https://yuelao-eye-lab.vercel.app';
-const FORWARD_REQUEST_HEADERS = ['content-type', 'accept'];
-const encoder = new TextEncoder();
+const WORKER_PATH = '/.netlify/functions/analyze-worker';
+const STORE_NAME = 'yuelao-analysis-jobs';
+const JOB_TTL_MS = 30 * 60 * 1000;
+const MAX_BODY_BYTES = 4_600_000;
+const JOB_ID_PATTERN = /^[0-9a-f-]{20,64}$/i;
 
-function errorPayload(code, message) {
-  return JSON.stringify({ ok: false, error: { code, message, retryable: true } });
+const jobKey = (id) => `jobs/${id}`;
+const getJobs = () => getStore({ name: STORE_NAME, consistency: 'strong' });
+
+function json(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store, max-age=0',
+      ...extraHeaders,
+    },
+  });
+}
+
+function failure(status, code, message, retryable = false) {
+  return json({ ok: false, error: { code, message, retryable } }, status);
+}
+
+async function handleHealth() {
+  try {
+    const upstream = await fetch(`${TARGET_ORIGIN}/api/health`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const text = await upstream.text();
+    return new Response(text, {
+      status: upstream.status,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, max-age=0' },
+    });
+  } catch {
+    return failure(503, 'HEALTH_UNREACHABLE', '分析服务健康检查暂时不可用。', true);
+  }
+}
+
+async function handleAnalyze(request) {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return failure(415, 'UNSUPPORTED_MEDIA_TYPE', '分析请求必须是 JSON。', false);
+  }
+
+  let body;
+  try {
+    body = await request.arrayBuffer();
+  } catch {
+    return failure(400, 'INVALID_BODY', '分析请求读取失败，请重新提交。', true);
+  }
+  if (!body.byteLength || body.byteLength > MAX_BODY_BYTES) {
+    return failure(413, 'REQUEST_TOO_LARGE', '上传的照片数据过大，请减少照片数量或重新压缩后再试。', false);
+  }
+
+  const jobId = randomUUID();
+  const createdAt = Date.now();
+  const store = getJobs();
+  try {
+    await store.setJSON(jobKey(jobId), { status: 'pending', createdAt });
+  } catch (error) {
+    console.error('[analyze] failed to create job', error instanceof Error ? error.message : 'unknown');
+    return failure(503, 'JOB_STORAGE_UNAVAILABLE', '无法创建分析任务，请稍后重试。', true);
+  }
+
+  try {
+    const origin = new URL(request.url).origin;
+    const trigger = await fetch(new URL(WORKER_PATH, origin), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        'x-yuelao-job-id': jobId,
+      },
+      body,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!trigger.ok) {
+      throw new Error(`worker trigger HTTP ${trigger.status}`);
+    }
+  } catch (error) {
+    console.error('[analyze] failed to trigger background worker', error instanceof Error ? error.message : 'unknown');
+    try {
+      await store.setJSON(jobKey(jobId), {
+        status: 'error',
+        createdAt,
+        error: { code: 'JOB_START_FAILED', message: '分析任务启动失败，请稍后重试。', retryable: true },
+      });
+    } catch {
+      // 保留 pending 状态，让前端轮询超时并提示重试。
+    }
+    return failure(503, 'JOB_START_FAILED', '分析任务启动失败，请稍后重试。', true);
+  }
+
+  return json({ ok: true, jobId, status: 'pending' }, 202);
+}
+
+async function handleStatus(url) {
+  const id = url.searchParams.get('id') ?? '';
+  if (!JOB_ID_PATTERN.test(id)) {
+    return failure(400, 'INVALID_JOB_ID', '分析任务编号无效。', false);
+  }
+
+  const store = getJobs();
+  const key = jobKey(id);
+  let job;
+  try {
+    job = await store.get(key, { type: 'json', consistency: 'strong' });
+  } catch (error) {
+    console.error('[analyze-status] failed to read job', error instanceof Error ? error.message : 'unknown');
+    return failure(503, 'JOB_STORAGE_UNAVAILABLE', '暂时无法读取分析进度，请稍后重试。', true);
+  }
+
+  if (!job || typeof job !== 'object' || typeof job.status !== 'string') {
+    return failure(404, 'JOB_NOT_FOUND', '没有找到这次分析任务，可能已过期，请重新上传照片。', true);
+  }
+
+  const age = Date.now() - Number(job.createdAt ?? 0);
+  if (!Number.isFinite(age) || age > JOB_TTL_MS) {
+    try {
+      await store.delete(key);
+    } catch {
+      // 过期读取仍按过期处理。
+    }
+    return failure(410, 'JOB_EXPIRED', '这次分析任务已过期，请重新上传照片。', true);
+  }
+
+  if (job.status === 'done' && job.report && typeof job.report === 'object') {
+    // 浏览器拿到报告后立即删除临时结果；报告本身只保存在用户浏览器的本地存储中。
+    try {
+      await store.delete(key);
+    } catch {
+      // 删除失败不阻塞返回报告，过期逻辑仍会拦截后续读取。
+    }
+    return json({ ok: true, status: 'done', report: job.report });
+  }
+
+  if (job.status === 'error' && job.error && typeof job.error === 'object') {
+    try {
+      await store.delete(key);
+    } catch {
+      // 同上。
+    }
+    const error = job.error;
+    return json(
+      {
+        ok: false,
+        error: {
+          code: typeof error.code === 'string' ? error.code : 'ANALYSIS_FAILED',
+          message: typeof error.message === 'string' ? error.message : '分析没有成功完成，请稍后重试。',
+          retryable: error.retryable !== false,
+        },
+      },
+      502,
+    );
+  }
+
+  return json({ ok: true, status: 'pending' }, 200, { 'retry-after': '2' });
 }
 
 export default async (request) => {
-  const incoming = new URL(request.url);
-  const target = new URL(incoming.pathname + incoming.search, TARGET_ORIGIN);
-  const headers = new Headers();
-  for (const name of FORWARD_REQUEST_HEADERS) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  // 不转发 Origin/Cookie 给后端：浏览器看到的是同源 Netlify 请求，由前端同源策略约束。
-  // 服务端之间没有浏览器 CORS 限制。
-  let body;
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    body = await request.arrayBuffer();
-  }
+  const url = new URL(request.url);
 
-  const stream = new ReadableStream({
-    async start(controller) {
-      let closed = false;
-      const write = (value) => {
-        if (closed) return;
-        try {
-          controller.enqueue(encoder.encode(value));
-        } catch {
-          closed = true;
-        }
-      };
-      // 让响应头尽快到达浏览器/网关；JSON.parse 会忽略前导空白。
-      write(' ');
-      const keepalive = setInterval(() => write(' '), 5000);
-
-      try {
-        const upstream = await fetch(target, {
-          method: request.method,
-          headers,
-          body,
-          redirect: 'manual',
-          signal: AbortSignal.timeout(58_000),
-        });
-        const payload = new Uint8Array(await upstream.arrayBuffer());
-        clearInterval(keepalive);
-        if (payload.length > 0) {
-          if (!closed) controller.enqueue(payload);
-        } else if (upstream.status >= 400) {
-          write(errorPayload('UPSTREAM_EMPTY', '分析服务暂时没有返回内容，请稍后再试。'));
-        }
-      } catch (error) {
-        clearInterval(keepalive);
-        const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-        write(
-          timedOut
-            ? errorPayload('AI_TIMEOUT', 'AI 分析用时超过 58 秒，请稍后重试或换用响应更快的模型。')
-            : errorPayload('API_UNREACHABLE', '暂时无法连接分析服务，请稍后重试。'),
-        );
-      } finally {
-        clearInterval(keepalive);
-        closed = true;
-        try {
-          controller.close();
-        } catch {
-          // 客户端已取消时忽略。
-        }
-      }
-    },
-  });
-  return new Response(stream, {
-    status: 200,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, max-age=0' },
-  });
+  if (url.pathname === '/api/health' && request.method === 'GET') {
+    return handleHealth();
+  }
+  if (url.pathname === '/api/analyze-status' && request.method === 'GET') {
+    return handleStatus(url);
+  }
+  if (url.pathname === '/api/analyze' && request.method === 'POST') {
+    return handleAnalyze(request);
+  }
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { allow: 'GET, POST, OPTIONS' } });
+  }
+  return failure(404, 'API_NOT_FOUND', '接口不存在。', false);
 };
 
 export const config = {
