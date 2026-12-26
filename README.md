@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-11110F)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-11110F)](https://tailwindcss.com/)
 [![Vite](https://img.shields.io/badge/Vite-8-11110F)](https://vite.dev/)
-[![Tests](https://img.shields.io/badge/tests-49%20unit%20%2B%208%20E2E-795923)](#测试与验证)
+[![Tests](https://img.shields.io/badge/tests-50%20unit%20%2B%208%20E2E-795923)](#测试与验证)
 
 > **独立体系声明**：本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不是月老鳌烨官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
 
@@ -145,9 +145,9 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 | `AI_MODEL` | 否 | `gpt-4.1-mini` | 支持图像输入的 OpenAI 兼容模型 |
 | `AI_API_BASE_URL` | 否 | `https://api.openai.com/v1` | OpenAI 兼容接口基础地址，不要以 `/chat/completions` 结尾（也可直接写完整地址） |
 | `AI_JSON_MODE` | 否 | `true` | 发送 `response_format: {"type":"json_object"}`；个别兼容服务不支持时设为 `false` |
-| `AI_MAX_TOKENS` | 否 | `9000` | 单次输出上限（范围 1000–16000）；V2 多出逐张五官、氛围联想与幽默字段，建议不低于 9000 |
+| `AI_MAX_OUTPUT_TOKENS` | 否 | `16000` | 单次输出上限（范围 1000–32000）；V2 的完整 JSON 用 9000 会被截断，所以默认提高到 16000。旧的 `AI_MAX_TOKENS` 已废弃 |
 | `AI_TEMPERATURE` | 否 | `0.25` | 降低随意性 |
-| `AI_TIMEOUT_MS` | 否 | `55000` | 服务端模型超时，最大 58000（低于 Vercel 60 秒上限） |
+| `AI_PROVIDER_TIMEOUT_MS` | 否 | `240000` | 服务端模型超时，最大 285000；Vercel Hobby 的 Fluid Compute 现在允许 `maxDuration: 300`。旧的 `AI_TIMEOUT_MS` 已废弃 |
 | `AI_IMAGE_URL_MODE` | 否 | `data_url` | 图片传参方式；智谱要求 `raw_base64`（裸 base64），OpenAI 等保持默认 `data_url` |
 | `AI_THINKING` | 否 | `default` | 不发送该字段；可设 `enabled` / `disabled`。智谱 GLM-4.6V-Flash 建议 `disabled` 以提速并减少推理 token |
 | `ALLOWED_ORIGINS` | 否 | 空（仅同源） | 逗号分隔的完整 origin，例如 `https://yourname.github.io` |
@@ -172,6 +172,8 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 
 成功：`200 { ok: true, report: AnalysisReport }`；`report.mode` 为 `"ai"` 或 `"demo"`。
 
+当前 Netlify 线上入口为了绕开 30 秒网关上限，`POST /api/analyze` 返回 `202 { ok: true, jobId, status: "pending" }`。随后轮询 `GET /api/analyze-status?id=<jobId>`：`{ ok: true, status: "pending" }` → `{ ok: true, status: "done", report: AnalysisReport }`，失败则为统一错误格式。报告结果领取后即从 Netlify Blobs 删除；本地 Vite API 与 Vercel 直连仍走上面的同步 200 报告分支。
+
 错误统一为 `{ ok: false, error: { code, message, retryable } }`，包括 `INVALID_INPUT`、`AI_AUTH_FAILED`、`AI_TIMEOUT`、`AI_RATE_LIMITED`、`AI_OUTPUT_INVALID`、`AI_REFUSED_*`、`RATE_LIMITED`、`ORIGIN_NOT_ALLOWED` 等。**失败不会自动返回演示报告。**
 
 ### 5.3 调用流程
@@ -195,17 +197,21 @@ pnpm test:e2e     # Playwright：8 个桌面 + 手机端到端测试
 | `AI_IMAGE_URL_MODE` | `raw_base64` |
 | `AI_THINKING` | `disabled` |
 | `AI_JSON_MODE` | `true`；若服务商报 response_format 不支持，再改为 `false` |
-| `AI_MAX_TOKENS` | `9000` |
-| `AI_TIMEOUT_MS` | `58000`（Vercel 函数上限 60 秒，不要超过） |
+| `AI_MAX_OUTPUT_TOKENS` | `16000`（上限 32000） |
+| `AI_PROVIDER_TIMEOUT_MS` | `240000`（最大 285000；Vercel 分析函数 maxDuration 为 300 秒） |
 
 参考：[GLM-4.6V-Flash 官方文档](https://docs.bigmodel.cn/cn/guide/models/free/glm-4.6v-flash.md) · [智谱快速开始与 API Key](https://docs.bigmodel.cn/cn/guide/start/quick-start.md) · [模型概览](https://docs.bigmodel.cn/cn/guide/start/model-overview.md)。如果部署到 Vercel，整个项目同源即可，无需设置 `VITE_API_BASE_URL` 或 `ALLOWED_ORIGINS`。
+
+智谱免费模型可能返回 `429`（高峰期限流）。当前适配器在 `glm-4.6v-flash` 被限流时会自动尝试同账号的备用免费模型 `glm-4.1v-thinking-flash`；仍失败时把服务商的中文提示传到页面，不会伪造报告。免费模型的额度、并发与繁忙程度以智谱官方为准，若长期限流可稍后再试、换模型或给智谱账户充值后改用付费视觉模型。
+
+> 生产环境的 Netlify 异步任务会在 `Vercel` 分析函数上等待最多 300 秒；`AI_MAX_OUTPUT_TOKENS` 建议保持 16000，`AI_PROVIDER_TIMEOUT_MS` 建议 240000。V2 报告字段多，9000 tokens 可能把 JSON 截断；旧部署里残留的 `AI_MAX_TOKENS` / `AI_TIMEOUT_MS` 已不再被代码读取，可按需删除。
 
 ### 5.5 服务商兼容性提示
 
 - 需要支持 **Chat Completions 风格的多图 `image_url` 输入**。只支持文本或需要不同消息格式的服务商需自行加适配层。
 - 默认模型为 `gpt-4.1-mini`，你可以改成自己账号可用的视觉模型（例如 `gpt-4o` 或兼容平台的视觉模型名）。
 - 个别兼容服务即使模型支持图像，也不支持 `response_format: json_object`：设置 `AI_JSON_MODE=false`，提示词会继续要求只返回 JSON。
-- 部分推理模型不支持 `temperature` / `max_tokens` 字段，或响应较慢；请选择常规多模态模型，必要时调小 `AI_MODEL` 推理开销。超时默认 55 秒。
+- 部分推理模型不支持 `temperature` / `max_tokens` 字段，或响应较慢；请选择常规多模态模型，必要时调小 `AI_MODEL` 推理开销。默认模型超时 240 秒（可在 Vercel 上利用最长 300 秒的函数窗口）。
 - 第三方服务商的数据保留 / 训练政策由你选择的服务商决定。请选择适合你合规要求的 API 方案（例如具备零保留 / 不训练选项的企业配置）。
 - 正式上线前，请自己用真实密钥完整跑通一次，并检查模型返回的中文质量与结构稳定性。本仓库无法代替这一步。
 
@@ -229,7 +235,22 @@ Vercel 可以同时托管静态前端与 `/api/*` 服务端函数，**不需要�
 
 也可以在安装 Vercel CLI 后于项目目录执行 `pnpm dlx vercel` 并按提示操作；网页导入对零基础更友好。
 
-> Vercel Hobby 的函数最长执行时间、带宽和调用配额以你注册时的官方政策为准。`vercel.json` 中给 `/api/analyze` 设置了 `maxDuration: 60`；默认模型超时 55 秒。如果账号计划或平台不允许，可改用响应更快的模型或升级计划。
+> Vercel Hobby 的函数最长执行时间、带宽和调用配额以你注册时的官方政策为准。本项目把分析函数的 `maxDuration` 设为 **300 秒**（2026 年 Fluid Compute 的 Hobby 默认/最大时长），模型超时默认 240 秒；若账号计划或平台政策变化不允许，可调整这两个值或改用响应更快的模型。
+
+### 6.1 当前线上入口：Netlify 前端 + 异步任务 + Vercel 分析后端
+
+2026-12 实测在中国大陆访问 `*.vercel.app` 会超时；因此本站正式入口改为：
+
+**<https://yuelao-eye-lab.netlify.app/>**
+
+- **Netlify**：托管 Vite 静态前端，并运行 `netlify/functions/api.mjs`（创建任务 / 查询结果）与 `netlify/functions/analyze-worker.mjs`（`background: true` 后台函数）。
+- **Vercel**：仍运行真正的 `/api/analyze`、`/api/health`；`AI_API_KEY` 只保存在 Vercel 环境变量里，Netlify 不需要也不会读取密钥。两个云平台之间的服务端请求不带浏览器 Origin，Netlify 自身域名也在 `server/cors.ts` 的内置可信前端 origin 中。
+- **为什么异步**：Netlify 的 redirects proxy rewrite 硬超时为 26 秒，普通同步函数入口约 30 秒会被网关以 `Inactivity Timeout` 中断；30 秒根本不够多模态模型生成完整 V2 JSON。因此 `POST /api/analyze` 只创建任务并立即返回 `202 { ok: true, jobId }`，浏览器每 2 秒轮询 `GET /api/analyze-status?id=<jobId>`；Netlify 后台函数有 15 分钟窗口，它调用 Vercel 的 300 秒函数并在完成后把报告交给下一次轮询。
+- **临时存储**：可能达到数 MB 的照片请求会先暂存在 Netlify Blobs（异步后台函数入参上限约 256 KB），后台函数读取后立即删除请求体；报告结果同样只在 Blobs 中等待一次轮询领取，领取后立即删除，任务记录有效期 30 分钟。详细披露见站内“隐私说明”。
+- **Vercel 函数打包**：`api/analyze.js` 与 `api/health.js` 是由 `server/entries/*.ts` 经 `pnpm build:api`（`scripts/build-vercel-api.mjs`，`rolldown`）生成的自包含 ESM 文件，构建时会自动重新生成；不要在 `api/*.js` 里直接手改业务逻辑。此前 Vercel 直接编译 `api/*.ts` 会因 `server/*` 扩展名解析失败而出现 `ERR_MODULE_NOT_FOUND`。
+- **Netlify 可见性**：Netlify 新项目最初默认 Private，项目需要设为 **Public**（`Project visibility: Public`）才能让未登录访客访问；`netlify.toml` 的构建配置为 `pnpm build`、发布目录 `dist`、Node 22。
+
+如果你选择只部署 Vercel [第 6 节](#6-上线方式-avercel推荐真实-ai-最省事)，API 仍是同步 200 报告；客户端同时兼容“同步 200 报告”和“202 任务 + 轮询”两种返回。
 
 ---
 
