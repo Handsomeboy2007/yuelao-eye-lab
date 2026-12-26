@@ -90,6 +90,20 @@ describe('Node HTTP handlers — health, headers and CORS', () => {
     expect(text).not.toContain('private-upstream.example');
   });
 
+  it('allows the owned Netlify frontend origin when Netlify proxies /api to the backend', async () => {
+    const base = await startServer({});
+    const ownedOrigin = 'https://yuelao-eye-lab.netlify.app';
+    const health = await fetch(`${base}/api/health`, { headers: { Origin: ownedOrigin } });
+    expect(health.status).toBe(200);
+    expect(health.headers.get('access-control-allow-origin')).toBe(ownedOrigin);
+    const preflight = await fetch(`${base}/api/analyze`, {
+      method: 'OPTIONS',
+      headers: { Origin: ownedOrigin, 'Access-Control-Request-Method': 'POST' },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('access-control-allow-origin')).toBe(ownedOrigin);
+  });
+
   it('rejects disallowed cross-origin calls in an allowlist deployment', async () => {
     const base = await startServer({ ALLOWED_ORIGINS: 'https://app.example,https://second.example' });
 
