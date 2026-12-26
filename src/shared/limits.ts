@@ -6,4 +6,4 @@ export const PREVIEW_QUALITY = 0.86;
 export const MIN_PHOTO_EDGE = 320;
 export const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
-export const ANALYSIS_TIMEOUT_MS = 75_000;
+export const ANALYSIS_TIMEOUT_MS = 300_000;

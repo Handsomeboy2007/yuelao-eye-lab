@@ -51,7 +51,7 @@ export default async (request) => {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body,
-      signal: AbortSignal.timeout(80_000),
+      signal: AbortSignal.timeout(295_000),
     });
     const text = await response.text();
     let payload = null;

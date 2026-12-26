@@ -43,7 +43,9 @@ export function resolveAiConfig(env: NodeJS.ProcessEnv): AiConfig | null {
     maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 9000, 1000, 16000),
     temperature: parseFloatInRange(env.AI_TEMPERATURE, 0.25, 0, 1),
     jsonMode: env.AI_JSON_MODE !== 'false',
-    timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 55_000, 5000, 58_000),
+    // Vercel Fluid Compute（Hobby 到 2026 年已支持最长 300 秒）允许函数等待更久。
+    // 新变量名避免沿用旧的 58 秒部署值；AI_TIMEOUT_MS 已废弃，不再读取。
+    timeoutMs: parsePositiveInt(env.AI_PROVIDER_TIMEOUT_MS, 240_000, 5000, 285_000),
     imageUrlMode,
     thinkingMode,
   };

@@ -4623,7 +4623,7 @@ function resolveAiConfig(env) {
 		maxTokens: parsePositiveInt(env.AI_MAX_TOKENS, 9e3, 1e3, 16e3),
 		temperature: parseFloatInRange(env.AI_TEMPERATURE, .25, 0, 1),
 		jsonMode: env.AI_JSON_MODE !== "false",
-		timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, 55e3, 5e3, 58e3),
+		timeoutMs: parsePositiveInt(env.AI_PROVIDER_TIMEOUT_MS, 24e4, 5e3, 285e3),
 		imageUrlMode,
 		thinkingMode
 	};
@@ -5388,7 +5388,7 @@ async function handleAnalyzeNode(req, res, options = {}) {
 	}
 }
 // server/entries/analyze.ts
-const config = { maxDuration: 60 };
+const config = { maxDuration: 300 };
 async function handler(req, res) {
 	await handleAnalyzeNode(req, res);
 }
