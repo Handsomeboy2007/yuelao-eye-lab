@@ -5775,6 +5775,14 @@ function placeholderAdvice(category) {
 		priority: "低"
 	};
 }
+/** 备用模型偶尔把列表写成字符串，或返回空数组；在严格校验前转成可用的短文本列表。 */
+function toTextList(value, fallback, max) {
+	let raw = [];
+	if (Array.isArray(value)) raw = value;
+	else if (typeof value === "string") raw = value.split(/[\n；;]+/);
+	const texts = raw.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean).map((item) => item.slice(0, 160));
+	return texts.length > 0 ? texts.slice(0, max) : fallback.slice(0, max);
+}
 /**
 * 对多模态模型的常见小偏差做本地规范化，再交给 Zod 严格校验：
 * - 把误放在 analysis 外层的 V2 字段移回 analysis；
@@ -5879,7 +5887,10 @@ function normalizeCandidateShape(candidate, imageCount) {
 		for (const item of normalizedAnalysis.advice) {
 			const entry = asRecord(item);
 			const category = entry && typeof entry.category === "string" ? entry.category : "";
-			if (entry && ADVICE_CATEGORIES.includes(category) && !byCategory.has(category)) byCategory.set(category, entry);
+			if (entry && ADVICE_CATEGORIES.includes(category) && !byCategory.has(category)) byCategory.set(category, {
+				...entry,
+				how: toTextList(entry.how, ["按其它建议逐步调整。", "保持自然、可逆的改变。"], 4)
+			});
 		}
 		let usedPlaceholder = false;
 		normalizedAnalysis.advice = ADVICE_CATEGORIES.map((category) => {
@@ -5890,6 +5901,24 @@ function normalizeCandidateShape(candidate, imageCount) {
 		});
 		if (usedPlaceholder && Array.isArray(normalizedAnalysis.limitations) && normalizedAnalysis.limitations.length < 4) normalizedAnalysis.limitations = [...normalizedAnalysis.limitations, "本次模型没有返回部分建议分类，相关卡片为占位提示，不是额外分析。"];
 	}
+	if (Array.isArray(normalizedAnalysis.dimensions)) normalizedAnalysis.dimensions = normalizedAnalysis.dimensions.map((item) => {
+		const dimension = asRecord(item);
+		if (!dimension) return item;
+		return {
+			...dimension,
+			strengths: toTextList(dimension.strengths, ["该维度有可观察的呈现基础。"], 3),
+			weaknesses: toTextList(dimension.weaknesses, ["该维度仍有可调整的呈现空间。"], 3)
+		};
+	});
+	for (const key of [
+		"strengths",
+		"weaknesses",
+		"socialAdvantages"
+	]) if (key in normalizedAnalysis) {
+		const fallback = key === "strengths" ? ["本次模型没有单独列出优势。", "可结合八维评分与理由理解具体特点。"] : key === "weaknesses" ? ["本次模型没有单独列出相对不足。", "可结合八维理由与改善方向继续了解。"] : ["本次模型没有单独返回社交场景优势。", "现实表现还会受光线、造型与现场状态影响。"];
+		normalizedAnalysis[key] = toTextList(normalizedAnalysis[key], fallback, 5);
+	}
+	if ("limitations" in normalizedAnalysis) normalizedAnalysis.limitations = toTextList(normalizedAnalysis.limitations, ["本次模型没有返回完整的局限性说明。", "结果仅为基于照片的 AI 主观审美估计，不是医学或心理测量。"], 4);
 	const existingPhotos = Array.isArray(normalizedAnalysis.photoAnalyses) ? normalizedAnalysis.photoAnalyses : [];
 	if (existingPhotos.length !== imageCount) {
 		const byIndex = /* @__PURE__ */ new Map();
