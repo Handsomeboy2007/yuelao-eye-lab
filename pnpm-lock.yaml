@@ -17,6 +17,9 @@ importers:
       '@fontsource/manrope':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/zcool-kuaile':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@netlify/blobs':
         specifier: ^11.1.15
         version: 11.1.15
@@ -100,6 +103,9 @@ packages:
 
   '@fontsource/manrope@5.3.2':
     resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
+
+  '@fontsource/zcool-kuaile@6.0.0':
+    resolution: {integrity: sha512-/e+XGvMFXsAYDmMve5RlLRZpL0QBAS4Mf4p759laRD+izsWkatGk7KyC+9h/x4YmR6Ab9dkSOn5ItYt5/mK84A==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1318,6 +1324,8 @@ snapshots:
   '@fontsource/jetbrains-mono@5.3.1': {}
 
   '@fontsource/manrope@5.3.2': {}
+
+  '@fontsource/zcool-kuaile@6.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

@@ -151,7 +151,7 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(body.thinking).toBeUndefined();
 
     expect(body.messages[0].role).toBe('system');
-    expect(String(body.messages[0].content)).toContain('不是月老鳌烨官方算法');
+    expect(String(body.messages[0].content)).toContain('不代表任何机构或官方评分标准');
     expect(String(body.messages[0].content)).toContain('不建议不必要的整容手术');
     expect(String(body.messages[0].content)).toContain('photoAnalyses');
     expect(String(body.messages[0].content)).toContain('不是人脸识别');
@@ -260,40 +260,39 @@ describe('analyze runner — real multimodal path (mocked provider)', () => {
     expect(String(retryBody.messages[3].content)).toContain('合法 JSON');
   });
 
-  it('retries once when per-photo analyses do not cover every uploaded photo', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValueOnce(modelReply(okAiPayload(1)))
-      .mockResolvedValueOnce(modelReply(okAiPayload(2)));
+  it('fills missing per-photo analyses with explicit placeholders instead of retrying', async () => {
+    const fetchImpl = vi.fn(async () => modelReply(okAiPayload(1)));
     const result = await runAnalysis(makeRequest(2), {
       env: AI_ENV,
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
     expect(result.status).toBe(200);
     expect(result.body.ok).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    const retryBody = JSON.parse(String(fetchImpl.mock.calls[1][1]?.body)) as {
-      messages: Array<{ role: string; content: unknown }>;
-    };
-    expect(retryBody.messages).toHaveLength(4);
-    expect(String(retryBody.messages[3].content)).toContain('photoAnalyses 必须为 2 张照片各返回一条');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
     if (!result.body.ok) throw new Error('expected success');
     expect(result.body.report.photoAnalyses).toHaveLength(2);
+    expect(result.body.report.photoAnalyses[1].summary).toContain('没有返回');
+    expect(result.body.report.photoAnalyses[1].features.every((item) => item.visibility === 'limited')).toBe(true);
   });
 
-  it('rejects per-photo coverage gaps after retries without falling back to demo data', async () => {
-    const fetchImpl = vi.fn(async () => modelReply(okAiPayload(1)));
-    const result = await runAnalysis(makeRequest(2), {
+  it('fills omitted V2 sections with placeholders without falling back to demo data', async () => {
+    const stripped = { ...makeRawAnalysis() } as Partial<ReturnType<typeof makeRawAnalysis>>;
+    delete stripped.photoAnalyses;
+    delete stripped.vibeMatches;
+    delete stripped.humor;
+    const fetchImpl = vi.fn(async () => modelReply({ status: 'ok', analysis: stripped }));
+    const result = await runAnalysis(makeRequest(), {
       env: AI_ENV,
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
-    expect(result.status).toBe(502);
-    expect(result.body.ok).toBe(false);
-    if (result.body.ok) throw new Error('expected failure');
-    expect(result.body.error.code).toBe('AI_OUTPUT_INVALID');
-    expect(result.body.error.message).toContain('每张照片');
-    expect(result.body.error.retryable).toBe(true);
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(result.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    if (!result.body.ok) throw new Error('expected success');
+    expect(result.body.report.photoAnalyses).toHaveLength(1);
+    expect(result.body.report.photoAnalyses[0].features).toHaveLength(6);
+    expect(result.body.report.vibeMatches).toHaveLength(3);
+    expect(result.body.report.humor.lines.length).toBeGreaterThanOrEqual(2);
+    expect(result.body.report.mode).toBe('ai');
   });
 
   it('returns an explicit retryable error after repeated invalid outputs instead of falling back to demo data', async () => {

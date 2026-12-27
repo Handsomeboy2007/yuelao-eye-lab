@@ -1,6 +1,7 @@
 import { aiRawResponseSchema, describePhotoAnalysisCoverage } from '../src/shared/ai-schema';
 import { createDemoReport } from '../src/shared/demo-report';
 import { DEFAULT_REFUSAL_MESSAGE, REFUSAL_MESSAGES } from '../src/shared/report-copy';
+import { FACE_FEATURE_KEYS } from '../src/shared/face-features';
 import { ADVICE_CATEGORIES, type AnalyzeApiResponse, type AnalysisReport } from '../src/shared/types';
 import { callVisionModel, parseLooseJson, resolveAiConfig } from './ai-provider';
 import { AnalysisError } from './errors';
@@ -68,7 +69,41 @@ function placeholderAdvice(category: string): Record<string, unknown> {
  * - humor.lines 不足两句时补一条不评价五官的通用提醒。
  * 核心分析、评分、结构和安全边界仍由 schema 严格校验。
  */
-function normalizeCandidateShape(candidate: unknown): unknown {
+const FEATURE_BOXES: Record<string, { x: number; y: number; width: number; height: number }> = {
+  eyes: { x: 0.33, y: 0.36, width: 0.34, height: 0.1 },
+  brows: { x: 0.33, y: 0.32, width: 0.34, height: 0.06 },
+  nose: { x: 0.44, y: 0.44, width: 0.12, height: 0.13 },
+  mouth: { x: 0.4, y: 0.57, width: 0.2, height: 0.08 },
+  jaw: { x: 0.27, y: 0.58, width: 0.46, height: 0.2 },
+  skin: { x: 0.3, y: 0.48, width: 0.12, height: 0.11 },
+};
+
+function placeholderPhotoAnalysis(photoIndex: number): Record<string, unknown> {
+  return {
+    photoIndex,
+    summary: '本次模型没有返回这张照片的逐区域分析，仅给出整体八维评价。',
+    features: FACE_FEATURE_KEYS.map((key) => ({
+      key,
+      score: 5,
+      visibility: 'limited',
+      note: '本次未获得该区域的单独分析。',
+      box: FEATURE_BOXES[key],
+    })),
+  };
+}
+
+const PLACEHOLDER_VIBES = [
+  { name: '未生成·明星氛围', kind: 'celebrity', match: 50, reason: '本次模型没有返回氛围联想。' },
+  { name: '未生成·动漫氛围', kind: 'anime', match: 50, reason: '本次模型没有返回氛围联想。' },
+  { name: '未生成·补充联想', kind: 'celebrity', match: 50, reason: '本次模型没有返回氛围联想。' },
+];
+
+const PLACEHOLDER_HUMOR = {
+  headline: '镜头只是一次呈现，不必太用力',
+  lines: ['小提醒：轻吐槽只针对照片和造型，不评价你这个人。', '换个光线、角度和状态，常常就能看到不一样的呈现。'],
+};
+
+function normalizeCandidateShape(candidate: unknown, imageCount: number): unknown {
   const source = Array.isArray(candidate)
     ? candidate.find((item) => {
         const record = asRecord(item);
@@ -114,12 +149,42 @@ function normalizeCandidateShape(candidate: unknown): unknown {
     }
   }
 
+  // 免费模型有时只返回旧的 MVP 字段，完全省略 V2 三项；用明确占位保持报告可用。
+  const existingPhotos = Array.isArray(normalizedAnalysis.photoAnalyses) ? normalizedAnalysis.photoAnalyses : [];
+  if (existingPhotos.length !== imageCount) {
+    const byIndex = new Map<unknown, unknown>();
+    for (const item of existingPhotos) {
+      const entry = asRecord(item);
+      if (entry && typeof entry.photoIndex === 'number') byIndex.set(entry.photoIndex, item);
+    }
+    normalizedAnalysis.photoAnalyses = Array.from(
+      { length: imageCount },
+      (_, index) => byIndex.get(index) ?? placeholderPhotoAnalysis(index),
+    );
+  }
+
+  const vibes = Array.isArray(normalizedAnalysis.vibeMatches) ? normalizedAnalysis.vibeMatches : [];
+  const vibeRecords = vibes.map(asRecord).filter((item): item is Record<string, unknown> => item !== null);
+  const vibeNames = new Set(vibeRecords.map((item) => String(item.name ?? '').toLocaleLowerCase()));
+  const vibeKinds = new Set(vibeRecords.map((item) => item.kind));
+  if (
+    vibeRecords.length !== 3 ||
+    vibeNames.size !== 3 ||
+    vibes.length !== 3 ||
+    !vibeKinds.has('celebrity') ||
+    !vibeKinds.has('anime')
+  ) {
+    normalizedAnalysis.vibeMatches = PLACEHOLDER_VIBES;
+  }
+
   const humor = asRecord(normalizedAnalysis.humor);
-  if (humor && Array.isArray(humor.lines)) {
+  if (!humor) {
+    normalizedAnalysis.humor = PLACEHOLDER_HUMOR;
+  } else if (Array.isArray(humor.lines)) {
     const validLines = humor.lines.filter(
       (line): line is string => typeof line === 'string' && line.trim().length >= 5,
     );
-    if (validLines.length < 2) {
+    if (validLines.length < 2 || validLines.length !== humor.lines.length || validLines.length > 4) {
       normalizedAnalysis.humor = {
         ...humor,
         headline:
@@ -133,6 +198,14 @@ function normalizeCandidateShape(candidate: unknown): unknown {
         ].slice(0, 4),
       };
     }
+  }
+
+  // 数组超上限时裁掉多余的重复项，避免“只多了一条”让整份报告作废。
+  for (const key of ['strengths', 'weaknesses', 'socialAdvantages'] as const) {
+    if (Array.isArray(normalizedAnalysis[key])) normalizedAnalysis[key] = normalizedAnalysis[key].slice(0, 5);
+  }
+  for (const key of ['priorities', 'limitations'] as const) {
+    if (Array.isArray(normalizedAnalysis[key])) normalizedAnalysis[key] = normalizedAnalysis[key].slice(0, key === 'priorities' ? 5 : 4);
   }
 
   return { ...record, analysis: normalizedAnalysis };
@@ -212,7 +285,7 @@ export async function runAnalysis(
 
     let candidate: unknown;
     try {
-      candidate = normalizeCandidateShape(parseLooseJson(modelText));
+      candidate = normalizeCandidateShape(parseLooseJson(modelText), request.images.length);
     } catch {
       lastReason = '响应不是合法 JSON';
       console.log(`[analyze] attempt ${attempt + 1} invalid JSON; mayRetry=${mayRetry()}`);

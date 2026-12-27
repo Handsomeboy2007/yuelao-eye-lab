@@ -43,7 +43,7 @@ const ENV_VARS = [
 ];
 
 const BOUNDARIES = [
-  '不声称是“月老鳌烨”官方算法、评分标准或任何官方背书。',
+  '不声称是任何机构或官方算法、评分标准或背书。',
   '不诊断疾病，不猜测健康、族裔、人格、智力、性取向或私生活。',
   '不把正常、自然或多元的面部特征描述成缺陷，不进行外貌羞辱。',
   '不推荐不必要的整容、注射、填充、削骨或其他侵入性项目。',
@@ -107,7 +107,7 @@ export default function MethodologyPage() {
                 <p className="mt-4 text-[13px] leading-7 text-paper/60">
                   本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路。它
                   <strong className="font-medium text-paper">不是</strong>
-                  月老鳌烨官方算法、评分标准或官方产品，也不代表其本人或团队的观点。
+                   任何机构或官方的算法、评分标准或官方产品。
                 </p>
                 <p className="mt-4 border-t border-white/10 pt-4 text-[12px] leading-7 text-paper/40">
                   不提供医疗、心理或职业建议。审美标准是多元的，本体系提供的是一种有依据的参考，不是关于“人的价值”的裁决。

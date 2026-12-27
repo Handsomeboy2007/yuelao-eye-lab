@@ -6,27 +6,27 @@ export default {
     extend: {
       colors: {
         ink: {
-          DEFAULT: '#11110F',
-          soft: '#1A1916',
-          mute: '#292721',
+          DEFAULT: '#251B52',
+          soft: '#322566',
+          mute: '#44347F',
         },
         paper: {
-          DEFAULT: '#F2EFE8',
-          light: '#F8F6F1',
-          dark: '#E8E2D6',
+          DEFAULT: '#FFF7FD',
+          light: '#FFFFFF',
+          dark: '#FFE7F5',
         },
         gold: {
-          DEFAULT: '#C5A368',
-          light: '#E2C896',
-          deep: '#795923',
-          dim: '#9D8660',
+          DEFAULT: '#FF5CA8',
+          light: '#FFB7DC',
+          deep: '#C72C7B',
+          dim: '#F18DBE',
         },
         ash: {
-          DEFAULT: '#5B574F',
-          light: '#66625A',
-          dark: '#48453F',
+          DEFAULT: '#6C6190',
+          light: '#8E84AF',
+          dark: '#4D446C',
         },
-        danger: '#8E3C30',
+        danger: '#D93468',
       },
       fontFamily: {
         sans: [
@@ -39,19 +39,18 @@ export default {
           'sans-serif',
         ],
         serif: [
+          'ZCOOL KuaiLe',
           'Cormorant Garamond',
-          'Songti SC',
-          'STSong',
-          'SimSun',
-          'Noto Serif SC',
-          'Noto Serif CJK SC',
+          'YouYuan',
+          'Yuanti SC',
+          'Microsoft YaHei',
           'serif',
         ],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       boxShadow: {
-        soft: '0 24px 80px rgba(17, 17, 15, 0.08)',
-        lift: '0 28px 70px rgba(0, 0, 0, 0.34)',
+        soft: '0 24px 80px rgba(84, 47, 137, 0.14)',
+        lift: '0 28px 70px rgba(37, 27, 82, 0.35)',
       },
       screens: {
         xs: '420px',

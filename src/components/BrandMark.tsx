@@ -9,23 +9,22 @@ export function BrandMark({ className }: BrandMarkProps) {
   return (
     <Link
       to="/"
-      aria-label="月老鳌烨颜值研究所 · 返回首页"
+      aria-label="测颜器 · 返回首页"
       className={clsx('group inline-flex shrink-0 items-center gap-3 text-paper', className)}
     >
-      <span className="relative grid h-10 w-10 shrink-0 place-items-center border border-gold/70 bg-ink-soft transition-colors duration-300 group-hover:border-gold-light">
-        <span className="pointer-events-none absolute left-[3px] top-[3px] h-1.5 w-1.5 border-l border-t border-gold/50" />
-        <span className="pointer-events-none absolute bottom-[3px] right-[3px] h-1.5 w-1.5 border-b border-r border-gold/50" />
-        <span className="font-serif text-[23px] font-medium leading-none text-gold-light">鳌</span>
+      <span className="relative grid h-11 w-11 shrink-0 rotate-[-4deg] place-items-center rounded-[14px] border-2 border-white/80 bg-gradient-to-br from-[#ff5ca8] via-[#a268ff] to-[#56d8ff] shadow-[3px_3px_0_rgba(255,255,255,0.35)] transition-transform duration-300 group-hover:rotate-3">
+        <span className="absolute -right-1.5 -top-2 text-[15px] leading-none text-[#ffe06a]" aria-hidden="true">✦</span>
+        <span className="font-serif text-[23px] leading-none text-white drop-shadow-[0_2px_0_#251b52]">测</span>
       </span>
       <span className="flex min-w-0 flex-col gap-[5px]">
-        <span className="whitespace-nowrap text-[13px] font-semibold leading-none tracking-[0.26em] text-paper">
-          月老鳌烨
+        <span className="whitespace-nowrap text-[17px] font-bold leading-none tracking-[0.14em] text-paper">
+          测颜器
         </span>
         <span className="hidden whitespace-nowrap font-mono text-[8px] uppercase leading-none tracking-[0.14em] text-paper/45 sm:block">
-          颜值研究所 · Aesthetic Lab
+          Anime Face Meter · 颜测中
         </span>
         <span className="whitespace-nowrap text-[10px] leading-none tracking-[0.2em] text-paper/50 sm:hidden">
-          颜值研究所
+          二次元颜测
         </span>
       </span>
     </Link>

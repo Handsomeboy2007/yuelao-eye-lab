@@ -70,7 +70,7 @@ describe('demo report (fictional, fixed sample)', () => {
     expect(report.priorities.length).toBeGreaterThanOrEqual(3);
     expect(report.summary.verdict.length).toBeGreaterThan(20);
     expect(report.limitations.length).toBeGreaterThanOrEqual(2);
-    expect(report.meta.disclaimer).toContain('不代表月老鳌烨官方算法');
+    expect(report.meta.disclaimer).toContain('不代表任何官方算法');
     expect(report.meta.privacyNote).toContain('不写入数据库');
     expect(report.meta.privacyNote).toContain('当前浏览器会话');
   });

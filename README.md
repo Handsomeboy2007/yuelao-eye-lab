@@ -1,4 +1,4 @@
-# 月老鳌烨颜值研究所
+# 测颜器
 
 > **把颜值，说清楚。** 一套独立、透明、克制的中文八维审美分析网站。
 
@@ -8,7 +8,7 @@
 [![Vite](https://img.shields.io/badge/Vite-8-11110F)](https://vite.dev/)
 [![Tests](https://img.shields.io/badge/tests-51%20unit%20%2B%208%20E2E-795923)](#测试与验证)
 
-> **独立体系声明**：本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不是月老鳌烨官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
+> **独立体系声明**：测颜器是一套二次元风格的独立 AI 审美分析工具，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，**不代表任何机构或官方算法、评分标准或官方产品**。所有分数、段位与排名均为 AI 主观审美估计，不构成医学、心理或职业建议。
 
 **在线体验（GitHub Pages · 透明演示模式）**：<https://handsomeboy2007.github.io/yuelao-eye-lab/>  
 **真实 AI 线上入口（Netlify · 可访问中国大陆）**：<https://yuelao-eye-lab.netlify.app/>  
@@ -271,7 +271,7 @@ GitHub Pages **只能托管静态文件**，不能运行 `/api/analyze`，也不
 ```powershell
 git init
 git add .
-git commit -m "feat: 月老鳌烨颜值研究所 MVP"
+git commit -m "feat: 测颜器 MVP"
 git branch -M main
 git remote add origin https://github.com/<你的用户名>/yuelao-eye-lab.git
 git push -u origin main
@@ -485,6 +485,6 @@ pnpm build          # production build → dist/
 ## 14. 授权、致谢与最终声明
 
 - 代码与原创视觉设计为本项目定制实现。字体通过 `@fontsource` 打包：Manrope、Cormorant Garamond、JetBrains Mono；图标来自 `lucide-react`。如需再分发，请遵循相应第三方开源许可。
-- 产品名“月老鳌烨颜值研究所”是用户指定的项目名称。**本站是一套独立设计的审美评价体系，不是月老鳌烨官方算法、评分标准或官方产品，也未获得其背书。** 请勿在正式上线时宣传为“官方”。
+- 产品名为“测颜器”。**本站是一套独立设计的 AI 审美分析工具，不代表任何机构或官方算法、评分标准或官方产品。** 请勿宣传为“官方”。
 - 审美标准并非单一真理。报告提供的是一种有依据的参考：希望它让你更清楚“当前照片呈现了什么、可以改变什么”，而不是更讨厌自己。
 - 照片与评分不是人的价值，也不应成为欺凌、歧视或对他人进行外貌羞辱的工具。请负责任地使用。

@@ -48,14 +48,14 @@ function AnalyzingTopBar({ onBack, backLabel = '取消并返回' }: { onBack?: (
     <div className="shell relative flex h-16 items-center justify-between gap-4 border-b border-white/10 md:h-[72px]">
       <div className="flex items-center gap-3">
         <span className="relative grid h-9 w-9 shrink-0 place-items-center border border-gold/70 bg-ink-soft">
-          <span className="font-serif text-[20px] font-medium leading-none text-gold-light">鳌</span>
+          <span className="font-serif text-[20px] leading-none text-white">测</span>
         </span>
         <div className="flex flex-col gap-1">
-          <span className="whitespace-nowrap text-[12px] font-semibold leading-none tracking-[0.24em] text-paper">
-            月老鳌烨
+          <span className="whitespace-nowrap text-[15px] font-bold leading-none tracking-[0.15em] text-paper">
+            测颜器
           </span>
           <span className="whitespace-nowrap font-mono text-[8px] uppercase leading-none tracking-[0.15em] text-paper/40">
-            颜值研究所 · Analysis in progress
+            Anime Face Meter · Analysis in progress
           </span>
         </div>
       </div>

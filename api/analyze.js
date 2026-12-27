@@ -4164,7 +4164,7 @@ function getTierInfo(tier) {
 	};
 }
 // src/shared/report-copy.ts
-const REPORT_DISCLAIMER = "本报告是一套独立审美评价体系生成的 AI 主观审美参考，不代表月老鳌烨官方算法或评分标准，也不是医学、心理或科学测量。请在理解局限的前提下使用。";
+const REPORT_DISCLAIMER = "本报告由「测颜器」的独立审美评价体系生成，是 AI 主观审美参考，不代表任何官方算法或评分标准，也不是医学、心理或科学测量。请在理解局限的前提下使用。";
 const REPORT_PRIVACY_NOTE = "照片仅用于本次 AI 分析，不写入数据库或文件，也不用于训练模型；真实分析成功后，预览只保留在当前标签页内存中供实验室互动，刷新、关闭标签页或清除本机数据即释放。报告只保存在当前浏览器会话中。";
 const FIXED_LIMITATIONS = [
 	"单张或少量静态照片无法可靠反映真实身高、动态神态、声音、皮肤触感与完整社交气场。",
@@ -5483,7 +5483,7 @@ function parseLooseJson(text) {
 }
 // server/prompt.ts
 const SYSTEM_PROMPT = [
-	"你是「月老鳌烨颜值研究所」的独立审美分析引擎。这是一套本站独立设计的审美观察框架，只借鉴“轮廓骨相 + 五官协调 + 整体气质”的综合观察思路，不是月老鳌烨官方算法，不得声称官方背书、真实统计或医学诊断能力。",
+	"你是「测颜器」的二次元风格独立审美分析引擎。这是一套本站独立设计的审美观察框架，只借鉴“轮廓骨相 + 五官协调 + 整体气质”的综合观察思路，不代表任何机构或官方评分标准，不得声称官方背书、真实统计或医学诊断能力。输出仍保持客观、克制、尊重，不要因二次元界面而添加粗俗或贬低内容。",
 	"",
 	"【角色与边界】",
 	"1. 你只评价当前照片里可见的审美呈现，不评价人格、道德、智力、健康、族裔、性取向、阶层或个人价值。不要猜测性别；用户未填写性别时，用中性表述（如“你”“这位人物”），不要使用“作为男生/女生”的假设。",
@@ -5783,7 +5783,82 @@ function placeholderAdvice(category) {
 * - humor.lines 不足两句时补一条不评价五官的通用提醒。
 * 核心分析、评分、结构和安全边界仍由 schema 严格校验。
 */
-function normalizeCandidateShape(candidate) {
+const FEATURE_BOXES = {
+	eyes: {
+		x: .33,
+		y: .36,
+		width: .34,
+		height: .1
+	},
+	brows: {
+		x: .33,
+		y: .32,
+		width: .34,
+		height: .06
+	},
+	nose: {
+		x: .44,
+		y: .44,
+		width: .12,
+		height: .13
+	},
+	mouth: {
+		x: .4,
+		y: .57,
+		width: .2,
+		height: .08
+	},
+	jaw: {
+		x: .27,
+		y: .58,
+		width: .46,
+		height: .2
+	},
+	skin: {
+		x: .3,
+		y: .48,
+		width: .12,
+		height: .11
+	}
+};
+function placeholderPhotoAnalysis(photoIndex) {
+	return {
+		photoIndex,
+		summary: "本次模型没有返回这张照片的逐区域分析，仅给出整体八维评价。",
+		features: FACE_FEATURE_KEYS.map((key) => ({
+			key,
+			score: 5,
+			visibility: "limited",
+			note: "本次未获得该区域的单独分析。",
+			box: FEATURE_BOXES[key]
+		}))
+	};
+}
+const PLACEHOLDER_VIBES = [
+	{
+		name: "未生成·明星氛围",
+		kind: "celebrity",
+		match: 50,
+		reason: "本次模型没有返回氛围联想。"
+	},
+	{
+		name: "未生成·动漫氛围",
+		kind: "anime",
+		match: 50,
+		reason: "本次模型没有返回氛围联想。"
+	},
+	{
+		name: "未生成·补充联想",
+		kind: "celebrity",
+		match: 50,
+		reason: "本次模型没有返回氛围联想。"
+	}
+];
+const PLACEHOLDER_HUMOR = {
+	headline: "镜头只是一次呈现，不必太用力",
+	lines: ["小提醒：轻吐槽只针对照片和造型，不评价你这个人。", "换个光线、角度和状态，常常就能看到不一样的呈现。"]
+};
+function normalizeCandidateShape(candidate, imageCount) {
 	const record = asRecord(Array.isArray(candidate) ? candidate.find((item) => {
 		const record = asRecord(item);
 		return record !== null && ("status" in record || "analysis" in record);
@@ -5815,10 +5890,25 @@ function normalizeCandidateShape(candidate) {
 		});
 		if (usedPlaceholder && Array.isArray(normalizedAnalysis.limitations) && normalizedAnalysis.limitations.length < 4) normalizedAnalysis.limitations = [...normalizedAnalysis.limitations, "本次模型没有返回部分建议分类，相关卡片为占位提示，不是额外分析。"];
 	}
+	const existingPhotos = Array.isArray(normalizedAnalysis.photoAnalyses) ? normalizedAnalysis.photoAnalyses : [];
+	if (existingPhotos.length !== imageCount) {
+		const byIndex = /* @__PURE__ */ new Map();
+		for (const item of existingPhotos) {
+			const entry = asRecord(item);
+			if (entry && typeof entry.photoIndex === "number") byIndex.set(entry.photoIndex, item);
+		}
+		normalizedAnalysis.photoAnalyses = Array.from({ length: imageCount }, (_, index) => byIndex.get(index) ?? placeholderPhotoAnalysis(index));
+	}
+	const vibes = Array.isArray(normalizedAnalysis.vibeMatches) ? normalizedAnalysis.vibeMatches : [];
+	const vibeRecords = vibes.map(asRecord).filter((item) => item !== null);
+	const vibeNames = new Set(vibeRecords.map((item) => String(item.name ?? "").toLocaleLowerCase()));
+	const vibeKinds = new Set(vibeRecords.map((item) => item.kind));
+	if (vibeRecords.length !== 3 || vibeNames.size !== 3 || vibes.length !== 3 || !vibeKinds.has("celebrity") || !vibeKinds.has("anime")) normalizedAnalysis.vibeMatches = PLACEHOLDER_VIBES;
 	const humor = asRecord(normalizedAnalysis.humor);
-	if (humor && Array.isArray(humor.lines)) {
+	if (!humor) normalizedAnalysis.humor = PLACEHOLDER_HUMOR;
+	else if (Array.isArray(humor.lines)) {
 		const validLines = humor.lines.filter((line) => typeof line === "string" && line.trim().length >= 5);
-		if (validLines.length < 2) normalizedAnalysis.humor = {
+		if (validLines.length < 2 || validLines.length !== humor.lines.length || validLines.length > 4) normalizedAnalysis.humor = {
 			...humor,
 			headline: typeof humor.headline === "string" && humor.headline.trim().length >= 4 ? humor.headline : "镜头只是一次呈现，不必太用力",
 			lines: [
@@ -5828,6 +5918,12 @@ function normalizeCandidateShape(candidate) {
 			].slice(0, 4)
 		};
 	}
+	for (const key of [
+		"strengths",
+		"weaknesses",
+		"socialAdvantages"
+	]) if (Array.isArray(normalizedAnalysis[key])) normalizedAnalysis[key] = normalizedAnalysis[key].slice(0, 5);
+	for (const key of ["priorities", "limitations"]) if (Array.isArray(normalizedAnalysis[key])) normalizedAnalysis[key] = normalizedAnalysis[key].slice(0, key === "priorities" ? 5 : 4);
 	return {
 		...record,
 		analysis: normalizedAnalysis
@@ -5889,7 +5985,7 @@ async function runAnalysis(rawBody, options = {}) {
 		}
 		let candidate;
 		try {
-			candidate = normalizeCandidateShape(parseLooseJson(modelText));
+			candidate = normalizeCandidateShape(parseLooseJson(modelText), request.images.length);
 		} catch {
 			lastReason = "响应不是合法 JSON";
 			console.log(`[analyze] attempt ${attempt + 1} invalid JSON; mayRetry=${mayRetry()}`);

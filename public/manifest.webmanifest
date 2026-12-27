@@ -1,15 +1,15 @@
 {
-  "name": "月老鳌烨颜值研究所",
-  "short_name": "颜值研究所",
-  "description": "一套独立设计的八维审美评价体系：评分依据、现实定位与可执行的颜值提升建议。",
+  "name": "测颜器 · 二次元颜测",
+  "short_name": "测颜器",
+  "description": "二次元风格的 AI 八维审美分析：评分依据、五官实验室、氛围联想与可执行提升建议。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#11110F",
-  "theme_color": "#11110F",
+  "background_color": "#FFF7FD",
+  "theme_color": "#2b1e5d",
   "categories": ["lifestyle", "photo"],
   "icons": [
     {

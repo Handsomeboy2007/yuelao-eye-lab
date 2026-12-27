@@ -25,7 +25,7 @@ const FOOTER_GROUPS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#0D0D0B] text-paper">
+    <footer className="border-t-2 border-gold/30 bg-[#1d1747] text-paper">
       <div className="shell grid gap-12 py-14 lg:grid-cols-12 lg:gap-10 lg:py-16">
         <div className="lg:col-span-5">
           <BrandMark />
@@ -33,7 +33,7 @@ export function SiteFooter() {
             一套独立设计的八维审美评价体系。我们评价照片中看得见的呈现，不替你定义人的价值。
           </p>
           <p className="mt-4 max-w-sm border-l border-gold/40 pl-4 font-mono text-[9px] uppercase leading-5 tracking-[0.13em] text-paper/35">
-            本站不代表月老鳌烨官方算法或评分标准。AI 结果仅作审美参考，不构成医疗、心理或职业建议。
+            测颜器是一套独立设计的 AI 审美观察工具，不代表任何官方算法或评分标准。结果仅作审美参考，不构成医疗、心理或职业建议。
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10">
         <div className="shell flex flex-col gap-2.5 py-5 text-[10px] leading-5 text-paper/35 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {YEAR} 月老鳌烨颜值研究所 · 独立审美评价体系</span>
+          <span>© {YEAR} 测颜器 · 二次元风格独立审美评价</span>
           <span>成年人向 · 默认不保存照片 · 排名为 AI 主观估计</span>
         </div>
       </div>

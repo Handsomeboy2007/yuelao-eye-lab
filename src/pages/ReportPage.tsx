@@ -149,7 +149,7 @@ export default function ReportPage() {
         <div className="shell relative py-10 md:py-14 lg:py-16">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
             <div className="flex flex-wrap items-center gap-2.5 font-mono text-[9px] uppercase tracking-[0.15em] text-paper/35">
-              <span className="text-gold-light/70">Aesthetic Dossier · {reportCode(report.id)}</span>
+              <span className="text-gold-light/70">Anime Dossier · {reportCode(report.id)}</span>
               <span className="hidden h-1 w-1 rotate-45 bg-gold/50 sm:inline-block" aria-hidden="true" />
               <span>{isDemo ? '示例档案 · 非真实分析' : formatDate(report.createdAt)}</span>
             </div>

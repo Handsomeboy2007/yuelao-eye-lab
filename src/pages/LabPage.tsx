@@ -157,7 +157,7 @@ export default function LabPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 font-mono text-[9px] uppercase tracking-[0.15em] text-[#86705F]">
               <Link to="/" className="transition-colors hover:text-[#B0563C]">
-                月老鳌烨
+                测颜器
               </Link>
               <span aria-hidden="true">/</span>
               <Link to={reportHref} className="transition-colors hover:text-[#B0563C]">
@@ -182,7 +182,7 @@ export default function LabPage() {
             <div className="lg:col-span-7">
               <p className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#B0563C]">
                 <Sparkles size={14} aria-hidden="true" />
-                Yuelao Eye Lab · V2
+                Ceyan Anime Lab · V2
               </p>
               <h1 className="mt-4 font-serif text-[clamp(3.2rem,7.3vw,6.8rem)] font-medium leading-[0.95] tracking-[-0.055em] text-[#2C1D18]">
                 颜值

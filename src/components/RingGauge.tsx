@@ -51,9 +51,9 @@ export function RingGauge({
       <svg viewBox="0 0 240 240" className="h-full w-full overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#8A6A38" />
-            <stop offset="52%" stopColor="#E2C896" />
-            <stop offset="100%" stopColor="#B28D54" />
+            <stop offset="0%" stopColor="#ff5ca8" />
+            <stop offset="52%" stopColor="#ffc2e6" />
+            <stop offset="100%" stopColor="#63dcff" />
           </linearGradient>
         </defs>
 
@@ -71,7 +71,7 @@ export function RingGauge({
                   y1={120 + Math.sin(angle) * inner}
                   x2={120 + Math.cos(angle) * outer}
                   y2={120 + Math.sin(angle) * outer}
-                  stroke="#E2C896"
+                  stroke="#ffb7dc"
                   strokeWidth={major ? 0.9 : 0.6}
                   opacity={major ? 0.55 : 0.22}
                 />

@@ -28,7 +28,7 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-ink/95 text-paper backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b-2 border-gold/25 bg-ink-soft/95 text-paper shadow-[0_4px_0_rgba(255,255,255,0.06)] backdrop-blur-md">
       <div className="shell flex h-16 items-center justify-between gap-4 md:h-[72px]">
         <BrandMark />
 
@@ -71,7 +71,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <div id="mobile-navigation" className="drawer-enter border-t border-white/10 bg-ink lg:hidden">
+        <div id="mobile-navigation" className="drawer-enter border-t border-gold/25 bg-ink-soft lg:hidden">
           <nav className="shell flex flex-col pb-6 pt-3" aria-label="移动端导航">
             {NAV_LINKS.map((item) => (
               <NavLink

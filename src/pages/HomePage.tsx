@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { ArrowRight, ArrowUpRight, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DimensionRadar } from '@/components/DimensionRadar';
+import { AnimeMascot } from '@/components/AnimeMascot';
 import { Reveal } from '@/components/Reveal';
 import { RingGauge } from '@/components/RingGauge';
 import { clampPercent, trimScore } from '@/lib/format';
@@ -93,9 +94,9 @@ const PRINCIPLES = [
 
 const FAQ_ITEMS = [
   {
-    question: '这是月老鳌烨官方算法吗？',
+    question: '测颜器是什么？分数是官方算法吗？',
     answer:
-      '不是。本站是一套独立设计的审美评价体系，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路，不代表月老鳌烨本人、其团队或任何官方评分标准，也不应被宣传为官方产品。',
+      '测颜器是一套独立设计、二次元风格的 AI 审美观察工具，仅借鉴“骨相 + 五官 + 整体气质”的综合观察思路。它不代表任何机构或官方评分标准，也不应被宣传为官方产品。',
   },
   {
     question: '分数是真实测量吗？可信度有多高？',
@@ -143,14 +144,14 @@ export default function HomePage() {
           className="pointer-events-none absolute -bottom-[5vw] left-0 select-none whitespace-nowrap font-serif text-[22vw] font-medium leading-none tracking-[-0.04em] text-white/[0.022]"
           aria-hidden="true"
         >
-          AESTHETIC
+          ANIME!
         </div>
 
         <div className="shell relative grid min-h-[calc(100svh-72px)] items-center gap-14 py-16 md:py-20 lg:grid-cols-12 lg:gap-6 lg:py-24">
           <div className="lg:col-span-7 lg:pr-4">
             <div className="flex items-center gap-4">
               <span className="h-px w-9 bg-gold/70" />
-              <p className="eyebrow text-gold-light/80">独立审美评价体系 · Est. 2026</p>
+              <p className="eyebrow text-gold-light/90">二次元颜测器 · Anime Face Meter · Est. 2026</p>
             </div>
 
             <h1 className="mt-8 font-serif text-[clamp(4rem,9.1vw,8.2rem)] font-normal leading-[0.96] tracking-[-0.055em] text-paper">
@@ -160,7 +161,7 @@ export default function HomePage() {
             </h1>
 
             <p className="mt-5 font-serif text-[clamp(1.1rem,1.8vw,1.5rem)] italic leading-none tracking-[0.01em] text-paper/50">
-              Clear eyes. Honest read.
+              Clear eyes. Cute vibes.
             </p>
 
             <p className="mt-8 max-w-[34rem] text-[15px] leading-[1.95] text-paper/65 md:text-[16px]">
@@ -225,17 +226,17 @@ export default function HomePage() {
               className="absolute -left-12 top-32 hidden -rotate-90 font-mono text-[8px] uppercase tracking-[0.36em] text-paper/25 xl:block"
               aria-hidden="true"
             >
-              Aesthetic Intelligence — Vol. 01
+               Anime Face Meter — Vol. 01
             </span>
 
             <div className="relative mx-auto w-full max-w-[468px] lg:ml-auto lg:mr-0">
-              <div className="relative border border-white/10 bg-[#161511]/95 p-6 shadow-lift backdrop-blur-sm md:p-8">
+              <div className="relative rounded-[28px] border-2 border-gold/35 bg-[#211849]/95 p-6 shadow-lift backdrop-blur-sm md:p-8">
                 <span className="pointer-events-none absolute left-2.5 top-2.5 h-3 w-3 border-l border-t border-gold/45" aria-hidden="true" />
                 <span className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-gold/45" aria-hidden="true" />
 
                 <div className="flex items-center justify-between gap-4">
                   <span className="font-mono text-[9px] uppercase tracking-[0.19em] text-gold-light/80">
-                    Aesthetic Dossier · No. 001
+                    Anime Face Scan · No. 001
                   </span>
                   <span className="inline-flex items-center gap-1.5 border border-white/15 px-2 py-1 font-mono text-[8px] uppercase tracking-[0.16em] text-paper/45">
                     <span className="h-1 w-1 rounded-full bg-gold" />
@@ -253,9 +254,7 @@ export default function HomePage() {
                       {demo.overall.tier.label} / 示例档案
                     </p>
                   </div>
-                  <span className="select-none font-serif text-5xl leading-none text-gold/25" aria-hidden="true">
-                    鳌
-                  </span>
+                  <AnimeMascot className="-mt-4 h-28 w-28 shrink-0 drop-shadow-[4px_5px_0_rgba(255,92,168,0.25)]" />
                 </div>
 
                 <div className="mt-4 flex flex-col items-center">
@@ -298,7 +297,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <div className="border-t border-white/10 bg-[#0D0D0B]">
+      <div className="border-t-2 border-gold/20 bg-[#1d1747]">
         <div className="shell no-scrollbar flex items-center gap-8 overflow-x-auto whitespace-nowrap py-4 font-mono text-[9px] uppercase tracking-[0.19em] text-paper/35">
           {DIMENSION_SPECS.map((dimension, index) => (
             <span key={dimension.key} className="inline-flex shrink-0 items-center gap-8">
@@ -558,7 +557,7 @@ export default function HomePage() {
                   </Link>
                   <Link
                     to="/report/demo/lab"
-                    className="link-underline inline-flex items-center gap-2 text-[12px] font-medium text-[#B05031]"
+                className="link-underline inline-flex items-center gap-2 text-[12px] font-bold text-gold-deep"
                   >
                     先逛示例颜值实验室（V2）
                     <ArrowUpRight size={14} strokeWidth={1.6} aria-hidden="true" />
@@ -570,7 +569,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-[#E9E3D8] py-24 md:py-32 lg:py-36">
+      <section className="bg-[#F8ECFF] py-24 md:py-32 lg:py-36">
         <div className="shell">
           <Reveal className="grid gap-9 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-7">
@@ -651,7 +650,7 @@ export default function HomePage() {
                 <span className="mb-2 block font-mono text-[8px] uppercase tracking-[0.18em] text-gold-light/60">
                   Independent System Statement
                 </span>
-                本站是一套独立设计的审美评价体系。它借鉴综合观察思路，但不代表月老鳌烨本人或任何官方标准，也不应被宣传为官方产品。
+                 测颜器是一套独立设计的审美评价工具。它借鉴综合观察思路，但不代表任何机构或官方标准，也不应被宣传为官方产品。
               </div>
             </Reveal>
 
